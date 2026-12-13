@@ -1,0 +1,48 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Julia ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['1.10', '1']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: ${{ matrix.version }}
+      - uses: julia-actions/cache@v3
+      - uses: julia-actions/julia-buildpkg@v1
+      - uses: julia-actions/julia-runtest@v1
+        env:
+          # The headless-Pluto tests take several minutes; run them on the current Julia only.
+          PLUTOAIFEEDBACK_SKIP_PLUTO: ${{ matrix.version == '1.10' && '1' || '0' }}
+          # No live-model variables are set here: those tests skip, and CI needs no secrets.
+
+  # Manual only (Actions tab -> "CI" -> "Run workflow"): runs the live-model tests with repository secrets.
+  # Set PLUTOAIFEEDBACK_LIVE_URL, _KEY, _BACKEND and _MODEL under Settings -> Secrets and variables -> Actions.
+  live:
+    name: Live model tests
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v3
+      - uses: julia-actions/julia-buildpkg@v1
+      - uses: julia-actions/julia-runtest@v1
+        env:
+          PLUTOAIFEEDBACK_SKIP_PLUTO: '1'
+          PLUTOAIFEEDBACK_LIVE_URL: ${{ secrets.PLUTOAIFEEDBACK_LIVE_URL }}
+          PLUTOAIFEEDBACK_LIVE_KEY: ${{ secrets.PLUTOAIFEEDBACK_LIVE_KEY }}
+          PLUTOAIFEEDBACK_LIVE_BACKEND: ${{ secrets.PLUTOAIFEEDBACK_LIVE_BACKEND }}
+          PLUTOAIFEEDBACK_LIVE_MODEL: ${{ secrets.PLUTOAIFEEDBACK_LIVE_MODEL }}

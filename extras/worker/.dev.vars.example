@@ -1,0 +1,3 @@
+# Copy to .dev.vars (gitignored) for `npx wrangler dev`. Never commit the real file.
+CLASS_TOKEN=choose-a-random-string
+FOUNDRY_URL=https://REPLACE-with-your-endpoint-url
