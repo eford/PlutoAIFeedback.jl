@@ -52,13 +52,13 @@ user_of(req) = last(req.body["messages"])["content"]
     )
     with_mock(:anthropic) do srv
         g = grade_input(
-            grading_cfg, "demo-q1", GradeInput(:text, "all of it"); model="claude-haiku-4-5"
+            grading_cfg, "demo-q1", GradeInput(:text, "all of it"); model="claude-haiku-5-5"
         )
         @test g.status === :ok && g.met == [true, true, true]
         @test occursin(items[1].text, user_of(srv.requests[1])) &&
             occursin("exactly 3 objects", srv.requests[1].body["system"])
         critique = critique_hint(
-            grading_cfg, "demo-q1", "all of it", "a hint", g; model="claude-haiku-4-5"
+            grading_cfg, "demo-q1", "all of it", "a hint", g; model="claude-haiku-5-5"
         )
         @test startswith(critique, "MOCK CRITIQUE") &&
             occursin(items[1].text, user_of(last(srv.requests)))
@@ -423,7 +423,7 @@ end
         id => merge(ex, Dict("model" => "m")) for (id, ex) in nomodel["exercises"]
     )
     @test isempty(validate_exercises(nomodel))
-    @test P.FALLBACK_MODEL == "claude-haiku-4-5" &&
+    @test P.FALLBACK_MODEL == "claude-haiku-5-5" &&
         default_model(AIFeedbackConfig(mktempdir(), nomodel)) == P.FALLBACK_MODEL
     odd = deepcopy(EX)
     odd["exercises"]["demo-odd"] = "just text"

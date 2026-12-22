@@ -25,7 +25,7 @@
   An object entry can also say *how to reach that model*, so one list can mix providers (any setting left out is inherited from `AIFeedbackConfig`):
   ```json
   "models": [
-    "claude-haiku-4-5",
+    "claude-haiku-5-5",
     {"id": "gemma4:e4b-it-qat", "label": "Gemma (on your laptop)", "backend": "openai",
      "url": "http://localhost:11434/v1", "timeout": 300, "extra_body": {"reasoning_effort": "none"}},
     {"id": "my-azure-deployment", "backend": "openai", "auth": "api_key", "env_url": "AZURE_OPENAI_URL", "env_key": "AZURE_OPENAI_KEY"}
@@ -97,7 +97,7 @@ Claude under `/anthropic` and GPT models under `/openai/v1`, plus a local Ollama
 
 ```julia
 exercises["defaults"]["models"] = [
-    "claude-haiku-4-5",                                   # Anthropic backend, PAIF_API_KEY / PAIF_URL (the defaults)
+    "claude-haiku-5-5",                                   # Anthropic backend, PAIF_API_KEY / PAIF_URL (the defaults)
     Dict("id" => "gpt-6-luna", "backend" => "openai", "auth" => "api_key",
          "env_url" => "PAIF_OPENAI_URL",                  # same PAIF_API_KEY, different URL
          "extra_body" => Dict("reasoning_effort" => "none")),
@@ -139,8 +139,8 @@ curl -s -w "\n[%{http_code}]\n" "$PAIF_OPENAI_URL/chat/completions" -H "api-key:
 Put `{"ollama": true}` in `defaults.models` and each student gets the models installed on *their own* Ollama server:
 
 ```json
-"defaults": {"model": "claude-haiku-4-5",
-             "models": ["claude-haiku-4-5", {"ollama": true, "extra_body": {"reasoning_effort": "none"}}]}
+"defaults": {"model": "claude-haiku-5-5",
+             "models": ["claude-haiku-5-5", {"ollama": true, "extra_body": {"reasoning_effort": "none"}}]}
 ```
 
 - **Which models:** the list comes from the server's `/api/tags`, so the picker shows whatever the student has pulled (embedding-only models are left out: the server's own `capabilities` list decides, else the name), labelled `<tag> (Ollama)`.

@@ -253,7 +253,7 @@ const TESTENV = dirname(Base.active_project())
             @test ok_primary
             @test wait_for(
                 () -> occursin(
-                    r"Second opinion[^<]*claude-haiku-4-5",
+                    r"Second opinion[^<]*claude-haiku-5-5",
                     html(find("fb_live = @ai_hint")),
                 );
                 timeout=60,
@@ -272,7 +272,7 @@ const TESTENV = dirname(Base.active_project())
                 "@bind ai_b ai_second_opinion_button(paif_cfg)",
                 "initial_values = string(ai_c1, \" \", ai_c2, \" \", ai_m, \" \", ai_b)",
             ])
-            @test wait_for(() -> occursin("true false claude-haiku-4-5 0", out(cells[7])))
+            @test wait_for(() -> occursin("true false claude-haiku-5-5 0", out(cells[7])))
             @test occursin("<label", string(cells[3].output.body)) &&
                 occursin("Hints on", string(cells[3].output.body))
         end
@@ -346,12 +346,12 @@ const TESTENV = dirname(Base.active_project())
                 "response_a = \"good answer\"",
                 "fb = @ai_hint(paif_cfg, \"demo-q2\", response_a, true; model = ai_model)",
             ])
-            @test wait_for(() -> occursin("claude-haiku-4-5", out(cells[5])))        # missing: the instructor's default
+            @test wait_for(() -> occursin("claude-haiku-5-5", out(cells[5])))        # missing: the instructor's default
             rerun!(nb, cells[3], "ai_model = \"claude-sonnet-5-5\"")
             @test wait_for(() -> occursin("claude-sonnet-5-5", out(cells[5])))
             @test last(srv.requests).body["model"] == "claude-sonnet-5-5"
             rerun!(nb, cells[3], "ai_model = \"not-a-model\"")
-            @test wait_for(() -> occursin("claude-haiku-4-5", out(cells[5])))
+            @test wait_for(() -> occursin("claude-haiku-5-5", out(cells[5])))
         end
 
         @testset "graded result drives another cell" begin

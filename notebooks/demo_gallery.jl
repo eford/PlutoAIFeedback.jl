@@ -57,7 +57,7 @@ begin
 
 	local_model = Dict("id" => "local-gemma", "label" => "Local Gemma (OpenAI format, second mock server)",
 		"backend" => "openai", "url" => mock_local.url)
-	many_models = ["claude-haiku-4-5", local_model]
+	many_models = ["claude-haiku-5-5", local_model]
 
 	# One exercise per combination of the three feedback inputs (rating, comment, share answer), and one with feedback off.
 	feedback_exercises = Dict{String,Any}(
@@ -67,7 +67,7 @@ begin
 	feedback_exercises["fb-off"] = Dict("question" => "Feedback demo", "reference" => "-", "feedback" => false)
 
 	paif_cfg = gallery_config(feedback_exercises; models = many_models)
-	paif_cfg_single = gallery_config(Dict{String,Any}(); models = ["claude-haiku-4-5"])
+	paif_cfg_single = gallery_config(Dict{String,Any}(); models = ["claude-haiku-5-5"])
 	nothing
 end
 
@@ -223,12 +223,12 @@ begin
 		HTML(join(("""<section><h3>$(item.title)</h3>$(box_html(item.hint))</section>""" for item in items), "\n"))
 	end
 
-	hint_ok = AIHint(; status = :ok, text = "Think about what happens to residuals of opposite sign when you add them up. What does the sum look like?", model = "claude-haiku-4-5")
+	hint_ok = AIHint(; status = :ok, text = "Think about what happens to residuals of opposite sign when you add them up. What does the sum look like?", model = "claude-haiku-5-5")
 	hint_pending = AIHint(; status = :pending)
 	hint_error = AIHint(; status = :error, message = "The hint service did not reply within 60 s.")
 	second_ok = AIHint(; status = :ok, text = "Another way in: imagine two residuals, +3 and -3. Compare their sum with the sum of their squares.", model = "local-gemma")
 	second_error = AIHint(; status = :error, message = "Hint service unreachable.")
-	hint_graded = AIHint(; status = :ok, text = "You have the cancellation idea. What else does squaring buy you?", model = "claude-haiku-4-5",
+	hint_graded = AIHint(; status = :ok, text = "You have the cancellation idea. What else does squaring buy you?", model = "claude-haiku-5-5",
 		classification = "RESP_ATTEMPT", met = [true, false, false], points = [1.0, 1.0, 1.0])
 	nothing
 end
@@ -247,7 +247,7 @@ end
 box_gallery([
 	(title = "Graded answer, score hidden (the default)", hint = hint_graded),
 	(title = "Graded answer, score shown (instructor set show_scores)", hint = PlutoAIFeedback.with_fields(hint_graded; show_score = true)),
-	(title = "Student asked a question instead of answering", hint = AIHint(; status = :ok, text = "A residual is the difference between a data point and the model. Now write your own attempt.", model = "claude-haiku-4-5", classification = "RESP_QUESTION", met = [false, false, false], points = [1.0, 1.0, 1.0])),
+	(title = "Student asked a question instead of answering", hint = AIHint(; status = :ok, text = "A residual is the difference between a data point and the model. Now write your own attempt.", model = "claude-haiku-5-5", classification = "RESP_QUESTION", met = [false, false, false], points = [1.0, 1.0, 1.0])),
 	(title = "Hint read from the cache (looks identical)", hint = PlutoAIFeedback.with_cached(hint_ok)),
 ])
 
@@ -277,7 +277,7 @@ Under the **Export my feedback** button, three outcomes: nothing before the butt
 begin
 	sample_export = PlutoAIFeedback.AIFeedbackExport(join([
 		JSON.json((; format = 1, type = "ratings")),
-		JSON.json((; id = "demo-q1", model = "claude-haiku-4-5", rating = 1, comment = "clear", hint = "Think about the sum of residuals.")),
+		JSON.json((; id = "demo-q1", model = "claude-haiku-5-5", rating = 1, comment = "clear", hint = "Think about the sum of residuals.")),
 		JSON.json((; id = "demo-q2", model = "local-gemma", rating = -1, comment = "too vague", hint = "Look at the plot again.")),
 	], "\n"), 2)
 	export_states = [

@@ -2,7 +2,7 @@ const BACKENDS = (:anthropic, :openai)
 const AUTH_STYLES = (:x_api_key, :bearer, :api_key)
 
 "Model id used when the data file names no model at all (`defaults.model` and `defaults.models` both missing)."
-const FALLBACK_MODEL = "claude-haiku-4-5"
+const FALLBACK_MODEL = "claude-haiku-5-5"
 
 "Value of the `anthropic-version` header sent by default (the Messages API requires one)."
 const DEFAULT_ANTHROPIC_VERSION = "2023-06-01"

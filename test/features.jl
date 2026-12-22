@@ -143,22 +143,22 @@ end
 @testset "models" begin
     cfg, _ = make_cfg()
     @test model_options(cfg) == [
-        "claude-haiku-4-5" => "claude-haiku-4-5", "claude-sonnet-5-5" => "claude-sonnet-5-5"
+        "claude-haiku-5-5" => "claude-haiku-5-5", "claude-sonnet-5-5" => "claude-sonnet-5-5"
     ]
-    @test default_model(cfg) == "claude-haiku-4-5"
+    @test default_model(cfg) == "claude-haiku-5-5"
     @test P.resolve_model(cfg, "demo-q1", "claude-sonnet-5-5") == "claude-sonnet-5-5"
     for bad in (missing, nothing, "", "not-a-model", 3)
-        @test P.resolve_model(cfg, "demo-q1", bad) == "claude-haiku-4-5"
+        @test P.resolve_model(cfg, "demo-q1", bad) == "claude-haiku-5-5"
     end
     # cache keys: default model keeps the legacy key; other models get their own
     k0 = P.cache_key(cfg, "demo-q1", "a")
-    @test k0 == P.cache_key(cfg, "demo-q1", "a", "claude-haiku-4-5")
+    @test k0 == P.cache_key(cfg, "demo-q1", "a", "claude-haiku-5-5")
     @test k0 != P.cache_key(cfg, "demo-q1", "a", "claude-sonnet-5-5")
     with_mock(:anthropic) do srv
         request_result(cfg, "demo-q2", "x"; model="claude-sonnet-5-5")
         @test last(srv.requests).body["model"] == "claude-sonnet-5-5"
         request_result(cfg, "demo-q2", "x"; model="bogus")
-        @test last(srv.requests).body["model"] == "claude-haiku-4-5"
+        @test last(srv.requests).body["model"] == "claude-haiku-5-5"
     end
     # object entries with a label, and a single-model config
     ex = deepcopy(EX)
@@ -221,7 +221,7 @@ end
 
     function ollama_cfg(models; default="ollama", grading=nothing)
         ex = deepcopy(EX)
-        ex["defaults"]["models"] = ["claude-haiku-4-5", Dict("ollama" => true)]
+        ex["defaults"]["models"] = ["claude-haiku-5-5", Dict("ollama" => true)]
         ex["defaults"]["model"] = default
         grading === nothing || (ex["defaults"]["grading_model"] = grading)
         @test isempty(validate_exercises(ex))
@@ -237,8 +237,8 @@ end
         with_env("OLLAMA_HOST" => "127.0.0.1", "OLLAMA_PORT" => string(srv.port), "PAIF_API_KEY" => "mock-key", "PAIF_URL" => "http://127.0.0.1:1") do
             cfg = ollama_cfg(listing)
             # installed chat models appear (the embedding model does not), the preferred one first
-            @test P.model_ids(cfg) == ["claude-haiku-4-5", "gemma4:e4b-it-qat", "llama3:8b", "gemma4:26b"]
-            @test last(first(model_options(cfg))) == "claude-haiku-4-5"
+            @test P.model_ids(cfg) == ["claude-haiku-5-5", "gemma4:e4b-it-qat", "llama3:8b", "gemma4:26b"]
+            @test last(first(model_options(cfg))) == "claude-haiku-5-5"
             @test ("gemma4:e4b-it-qat" => "gemma4:e4b-it-qat (Ollama)") in model_options(cfg)
             # "ollama" as the default model means the smallest gemma4
             @test default_model(cfg) == "gemma4:e4b-it-qat"
@@ -250,7 +250,7 @@ end
             @test last(srv.requests).body["model"] == "llama3:8b"
             @test ollama_available()
             # grading follows the same alias; an explicit override does too
-            gcfg = ollama_cfg(listing; default="claude-haiku-4-5", grading="ollama")
+            gcfg = ollama_cfg(listing; default="claude-haiku-5-5", grading="ollama")
             @test G.grading_model(gcfg) == "gemma4:e4b-it-qat"
             @test G.grading_model(gcfg; override="ollama") == "gemma4:e4b-it-qat"
             @test G.grading_model(gcfg; override="llama3:8b") == "llama3:8b"
@@ -288,8 +288,8 @@ end
     MockServer.stop(srv)
     with_env("OLLAMA_HOST" => "127.0.0.1:$port", "OLLAMA_PORT" => nothing) do
         cfg = ollama_cfg(nothing)
-        @test P.model_ids(cfg) == ["claude-haiku-4-5"]
-        @test default_model(cfg) == "claude-haiku-4-5"
+        @test P.model_ids(cfg) == ["claude-haiku-5-5"]
+        @test default_model(cfg) == "claude-haiku-5-5"
         @test !ollama_available()
     end
     srv = MockServer.start()    # a server that is not Ollama answers /api/tags with 404
@@ -550,7 +550,7 @@ end
 @testset "per-model connection settings" begin
     ex = deepcopy(EX)
     ex["defaults"]["models"] = [
-        "claude-haiku-4-5",
+        "claude-haiku-5-5",
         Dict(
             "id" => "local-gemma",
             "label" => "Gemma (local)",
@@ -575,7 +575,7 @@ end
         KEY; src=joinpath(dir, "exercises.json"), dst=joinpath(dir, "ai_feedback_data.bin")
     )
     cfg = AIFeedbackConfig(dir; class_key=KEY, timeout=60)
-    d = P.model_settings(cfg, "claude-haiku-4-5")                        # no overrides: the configuration's values
+    d = P.model_settings(cfg, "claude-haiku-5-5")                        # no overrides: the configuration's values
     @test d.backend === :anthropic &&
         d.auth === :x_api_key &&
         d.env_url == "PAIF_URL" &&
@@ -620,15 +620,15 @@ end
             dst=joinpath(dir, "ai_feedback_data.bin"),
         )
         cfg = AIFeedbackConfig(dir; class_key=KEY)
-        h1 = request_result(cfg, "demo-q2", "x"; model="claude-haiku-4-5")
+        h1 = request_result(cfg, "demo-q2", "x"; model="claude-haiku-5-5")
         h2 = request_result(cfg, "demo-q2", "x"; model="local-gemma")
         @test h1.status === :ok &&
             h2.status === :ok &&
-            h1.model == "claude-haiku-4-5" &&
+            h1.model == "claude-haiku-5-5" &&
             h2.model == "local-gemma"
         @test length(anth.requests) == 1 &&
             endswith(anth.requests[1].path, "/messages") &&
-            anth.requests[1].body["model"] == "claude-haiku-4-5"
+            anth.requests[1].body["model"] == "claude-haiku-5-5"
         @test length(oai.requests) == 1 &&
             endswith(oai.requests[1].path, "/chat/completions") &&
             oai.requests[1].body["model"] == "local-gemma"
@@ -665,9 +665,9 @@ end
 
 @testset "second opinions" begin
     cfg, _ = make_cfg()                                                   # models: haiku (default), sonnet
-    @test P.alternate_model(cfg, "demo-q1", "claude-haiku-4-5", 1) == "claude-sonnet-5-5"
-    @test P.alternate_model(cfg, "demo-q1", "claude-haiku-4-5", 2) == "claude-sonnet-5-5"      # only one other model: it repeats
-    @test P.alternate_model(cfg, "demo-q1", "claude-sonnet-5-5", 1) == "claude-haiku-4-5"
+    @test P.alternate_model(cfg, "demo-q1", "claude-haiku-5-5", 1) == "claude-sonnet-5-5"
+    @test P.alternate_model(cfg, "demo-q1", "claude-haiku-5-5", 2) == "claude-sonnet-5-5"      # only one other model: it repeats
+    @test P.alternate_model(cfg, "demo-q1", "claude-sonnet-5-5", 1) == "claude-haiku-5-5"
     ex = deepcopy(EX)
     ex["defaults"]["models"] = ["a", "b", "c"]
     ex["defaults"]["model"] = "a"
@@ -688,7 +688,7 @@ end
         KEY; src=joinpath(d1, "exercises.json"), dst=joinpath(d1, "ai_feedback_data.bin")
     )
     @test P.alternate_model(
-        AIFeedbackConfig(d1; class_key=KEY), "demo-q2", "claude-haiku-4-5", 1
+        AIFeedbackConfig(d1; class_key=KEY), "demo-q2", "claude-haiku-5-5", 1
     ) === nothing
 
     # display and fields
@@ -711,11 +711,11 @@ end
         k1 = P.cache_key(cfg, "demo-q2", "x")
         k2 = P.cache_key(cfg, "demo-q2", "x", "claude-sonnet-5-5")
         @test k1 != k2
-        P.fetch_result(cfg, "demo-q2", "x", "claude-haiku-4-5", k1)
+        P.fetch_result(cfg, "demo-q2", "x", "claude-haiku-5-5", k1)
         P.fetch_result(cfg, "demo-q2", "x", "claude-sonnet-5-5", k2; second=true)
-        @test ai_summary(cfg)[1].model == "claude-haiku-4-5"
+        @test ai_summary(cfg)[1].model == "claude-haiku-5-5"
         log = ai_log(cfg)
-        @test [r.second for r in log] == [false, true] && [r.model for r in log] == ["claude-haiku-4-5", "claude-sonnet-5-5"]
+        @test [r.second for r in log] == [false, true] && [r.model for r in log] == ["claude-haiku-5-5", "claude-sonnet-5-5"]
         @test P.cached_result(cfg, k2).model == "claude-sonnet-5-5"
     end
 end
@@ -956,9 +956,9 @@ end
     m = html(ai_model_picker(cfg))
     @test startswith(m, "<label") &&
         occursin("Model: <select>", m) &&
-        occursin("<option value=\"claude-haiku-4-5\" selected>", m) &&
+        occursin("<option value=\"claude-haiku-5-5\" selected>", m) &&
         occursin("<option value=\"claude-sonnet-5-5\">", m)
-    @test Base.get(ai_model_picker(cfg)) == "claude-haiku-4-5" &&
+    @test Base.get(ai_model_picker(cfg)) == "claude-haiku-5-5" &&
         occursin("Choose a model", html(ai_model_picker(cfg; label="Choose a model")))
     @test html(ai_model_picker(single)) == "" &&
         html(ai_second_opinion_button(single)) == ""

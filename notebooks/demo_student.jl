@@ -46,7 +46,7 @@ begin # Find or create data_file
 		else
 			exercises = JSON.parsefile(joinpath(pkgdir(PlutoAIFeedback), "templates", "exercises.example.json"))
 			models = Any[]
-			!isempty(PlutoAIFeedback.env_value("PAIF_API_KEY")) && !isempty(PlutoAIFeedback.env_value("PAIF_URL")) && push!(models, "claude-haiku-4-5")
+			!isempty(PlutoAIFeedback.env_value("PAIF_API_KEY")) && !isempty(PlutoAIFeedback.env_value("PAIF_URL")) && push!(models, "claude-haiku-5-5")
 			ollama_available() && push!(models, Dict("ollama" => true, "extra_body" => Dict("reasoning_effort" => "none")))
 			if isempty(models)
 				mock = MockServer.start()

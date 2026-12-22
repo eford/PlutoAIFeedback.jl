@@ -54,7 +54,7 @@ function make_class()
             JSON.json((;
                 t=1.0,
                 id="demo-q2",
-                model="claude-haiku-4-5",
+                model="claude-haiku-5-5",
                 k="k2",
                 rating=-1,
                 comment="not helpful",
@@ -69,7 +69,7 @@ function make_class()
             JSON.json((;
                 t=2.0,
                 id="demo-q1",
-                model="claude-haiku-4-5",
+                model="claude-haiku-5-5",
                 k="k1",
                 rating=-1,
                 comment="",
@@ -83,7 +83,7 @@ function make_class()
             JSON.json((;
                 t=3.0,
                 id="demo-q3",
-                model="claude-haiku-4-5",
+                model="claude-haiku-5-5",
                 k="k3",
                 rating=1,
                 comment="",
@@ -213,7 +213,7 @@ end
         before = fingerprint(root)
         plan = plan_class(root, cfg; critique=true)
         @test isempty(srv.requests)
-        @test plan.model == "claude-haiku-4-5" &&
+        @test plan.model == "claude-haiku-5-5" &&
             grading_model(cfg; override="other") == "other"
         a, b, c = plan.students
         by(s) = Dict(it.sub.id => it for it in s.items)
@@ -332,7 +332,7 @@ end
                 "Case 1: returned 1.5\nCase 2: FAILED BoundsError",
                 [true, false],
             );
-            model="claude-haiku-4-5",
+            model="claude-haiku-5-5",
         )
         @test run.score == 1 && run.max == 2 && run.case_matches == [true, false]
         @test length(srv.requests) == n2 + 1 && occursin(

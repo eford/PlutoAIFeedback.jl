@@ -40,7 +40,7 @@ const more = bond('ai_more_live').getByRole('button', { name: 'Ask another model
 check('second-opinion button has an accessible name', await more.count() === 1);
 await more.click();
 await page.waitForFunction(() => /Second opinion/.test(document.evaluate('//h2[contains(.,"Live example")]/following::div[contains(@class,"paif-result")][1]', document, null, 9, null).singleNodeValue?.innerText || ''), null, { timeout: 90000 });
-check('second opinion appears from the other model', /Second opinion.*claude-haiku-4-5/s.test(await live.innerText()));
+check('second opinion appears from the other model', /Second opinion.*claude-haiku-5-5/s.test(await live.innerText()));
 // 5. thumbs, comment, share
 const fb = bond('ai_fb_live');
 const up = fb.getByRole('button', { name: 'Helpful', exact: true });

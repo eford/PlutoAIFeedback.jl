@@ -5,7 +5,7 @@
 #   PLUTOAIFEEDBACK_LIVE_URL      endpoint URL (what you would put in PAIF_URL)
 #   PLUTOAIFEEDBACK_LIVE_KEY      API key (any non-empty text for a local server)
 #   PLUTOAIFEEDBACK_LIVE_BACKEND  anthropic | openai
-#   PLUTOAIFEEDBACK_LIVE_MODEL    model id, e.g. claude-haiku-4-5 or gemma4:e4b-it-qat
+#   PLUTOAIFEEDBACK_LIVE_MODEL    model id, e.g. claude-haiku-5-5 or gemma4:e4b-it-qat
 #   PLUTOAIFEEDBACK_LIVE_TIMEOUT  optional, seconds per request (default 180)
 #   PLUTOAIFEEDBACK_LIVE_TOKEN_PARAM  optional, "max_tokens" or "max_completion_tokens"
 

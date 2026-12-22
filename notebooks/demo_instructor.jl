@@ -95,8 +95,8 @@ If you enable `feedback` in the data file, students can rate hints and export wh
 begin
 	students = joinpath(workdir, "submissions"); mkpath(students)
 	fake(id, model, rating, comment) = JSON.json((; id, model, rating, comment, prompt_hash = "p1"))
-	write(joinpath(students, "student1.txt"), join([fake("demo-q2", "claude-haiku-4-5", 1, ""), fake("demo-q1", "claude-haiku-4-5", -1, "too vague")], "\n"))
-	write(joinpath(students, "student2.txt"), join([fake("demo-q2", "claude-sonnet-5-5", 1, "helpful"), fake("demo-q1", "claude-haiku-4-5", -1, "")], "\n"))
+	write(joinpath(students, "student1.txt"), join([fake("demo-q2", "claude-haiku-5-5", 1, ""), fake("demo-q1", "claude-haiku-5-5", -1, "too vague")], "\n"))
+	write(joinpath(students, "student2.txt"), join([fake("demo-q2", "claude-sonnet-5-5", 1, "helpful"), fake("demo-q1", "claude-haiku-5-5", -1, "")], "\n"))
 end;
 
 # ╔═╡ 462dc6ea-4b03-4eb6-af3a-b45757b17a6d
