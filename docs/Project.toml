@@ -1,0 +1,9 @@
+[deps]
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+PlutoAIFeedback = "8db25a3d-c78a-4241-96de-27bf6ffcdc30"
+
+[sources]
+PlutoAIFeedback = {path = ".."}
+
+[compat]
+Documenter = "1"

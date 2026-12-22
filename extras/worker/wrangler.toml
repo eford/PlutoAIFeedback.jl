@@ -1,0 +1,25 @@
+name = "class-feedback"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+# Full chat-completions URL of the shared Foundry endpoint, e.g. Azure OpenAI style:
+# https://<resource>.openai.azure.com/openai/deployments/<deployment>/chat/completions?api-version=<version>
+FOUNDRY_URL = "REPLACE_ME"
+# Output limits. Override per exercise in src/exercises.js (maxWords, maxTokens).
+# If you bump these, also bump PROMPT_VERSION in the notebook so cached hints are refreshed.
+MAX_WORDS = "120"
+MAX_OUTPUT_TOKENS = "500"
+UPSTREAM_TIMEOUT_MS = "25000"
+# "1" also stores each student's response text in the usage log. Tell students either way.
+LOG_RESPONSES = "0"
+
+# Usage log. Create with: npx wrangler d1 create class-feedback
+# then paste the printed database_id here and run:
+#   npx wrangler d1 execute class-feedback --remote --file=schema.sql
+[[d1_databases]]
+binding = "DB"
+database_name = "class-feedback"
+database_id = "REPLACE_ME"
+
+# Secret (not stored here): npx wrangler secret put CLASS_TOKEN

@@ -1,0 +1,28 @@
+Manifest.toml
+.DS_Store
+# Instructor data: never commit real course content or keys
+exercises.json
+*.bin
+ai_feedback_cache.json
+ai_feedback_cache.jsonl
+ai_feedback_ratings.jsonl
+.dev.vars
+node_modules/
+.wrangler/
+# ...except the generic templates (the demo data file is built on first use)
+!templates/exercises.example.json
+# local live-test credentials
+test/live.env
+
+# private launcher holding API keys (copy bin/run-pluto.example.sh to this name)
+bin/run-pluto.sh
+
+# local accessibility-audit exports
+.a11y/
+
+# grading output (contains student answers)
+grading-out/
+docs/build/
+
+# coverage output
+*.cov

@@ -1,0 +1,4 @@
+# Keep line endings stable across Windows/WSL/Linux, and never touch the (base64 text) data file.
+* text=auto eol=lf
+*.bin binary
+*.jl text eol=lf
