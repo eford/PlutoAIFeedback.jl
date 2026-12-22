@@ -61,16 +61,16 @@ begin
 	# The class key must match the one used when the data file was built (see demo_instructor.jl).
 	# It is obfuscation, not security.
 	paif_cfg = AIFeedbackConfig(@__DIR__; class_key = "demo-class-key", data_file)
+	# Fixed settings in place of the controls cell: one hint checkbox per question, no global switch, the data file's default model.
+	ai_feedback_on = false
+	ai_show_per_q = true
+	ai_model = missing
 end;
 
 # ╔═╡ fe6cc21a-f696-11f1-9ece-b354bb0a7e16
 md"""
 **AI hints** (uses your own `PAIF_API_KEY` and `PAIF_URL` environment variables; hints are saved in
 `ai_feedback_cache.jsonl` next to this notebook). Turning hints on sends your answer text to the AI model.
-
-- $(@bind ai_feedback_on ai_checkbox("Hints on every question"))
-- $(@bind ai_show_per_q ai_checkbox("Let me choose question by question"))
-- $(@bind ai_model ai_model_picker(paif_cfg))
 """
 
 # ╔═╡ fe7c806a-f696-11f1-bc22-4d02e6761421
@@ -87,7 +87,7 @@ md"""$(@bind ai_1 (ai_show_per_q === true ? ai_checkbox("AI hint for this questi
 # ╔═╡ a397ad22-f6ef-11f1-b039-f5ab3eea5359
 # Thumbs up/down and a comment. Which inputs appear is the instructor's choice (the data file's "feedback" setting).
 # Ratings are saved to ai_feedback_ratings.jsonl next to this notebook; nothing is sent anywhere.
-@bind ai_fb_q1 ai_feedback_widget(paif_cfg, "demo-q1")
+ai_fb_q1 = ai_1 ? (@bind ai_fb_q1 ai_feedback_widget(paif_cfg, "demo-q1")) : nothing
 
 # ╔═╡ fe9b58dc-f696-11f1-ae4a-4320344ebf45
 fb_q1 = @ai_hint(paif_cfg, "demo-q1", response_1, ai_feedback_on | ai_1; model = ai_model, second_opinion = ai_more_1, feedback = ai_fb_q1)
@@ -108,7 +108,7 @@ response_2 = md"""The fit looks bad."""
 md"""$(@bind ai_q2 (ai_show_per_q === true ? ai_checkbox("AI hint for this question") : html""))"""
 
 # ╔═╡ 27e25ebe-f7ed-11f1-8369-d923f31b9971
-@bind ai_fb_q2 ai_feedback_widget(paif_cfg, "demo-q2")
+ai_fb_q2 = ai_q2 ? (@bind ai_fb_q2 ai_feedback_widget(paif_cfg, "demo-q2")) : nothing
 
 # ╔═╡ fed16b02-f696-11f1-bd5d-6b5061ba5461
 @ai_hint(paif_cfg, "demo-q2", response_2, ai_feedback_on | ai_q2; model = ai_model, feedback = ai_fb_q2)
@@ -130,7 +130,7 @@ end
 md"""$(@bind ai_code1 (ai_show_per_q === true ? ai_checkbox("AI hint for this question") : html""))"""
 
 # ╔═╡ b626346c-6b3a-4b65-bed6-dd7d2f66f869
-@bind ai_fb_code1 ai_feedback_widget(paif_cfg, "demo-code1")
+ai_fb_code1 = ai_code1 ? (@bind ai_fb_code1 ai_feedback_widget(paif_cfg, "demo-code1")) : nothing
 
 # ╔═╡ fef6f110-f696-11f1-9ee1-e9b61569e865
 @ai_code_hint(paif_cfg, "demo-code1", mean_abs, [([1.0, -2.0, 3.0],), ([-0.5],)], ai_feedback_on | ai_code1; expected = [2.0, 0.5], model = ai_model, feedback = ai_fb_code1)
