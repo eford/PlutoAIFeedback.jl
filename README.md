@@ -15,6 +15,12 @@ next to the notebook, so repeated answers cost nothing.
 > *obfuscation, not security*: the class key is in the notebook source, so a determined student can
 > decrypt the reference answers. Do not rely on it for anything that must stay secret.
 
+## See it in action
+
+![Walk-through of the gallery notebook: a hint arrives, a second opinion is requested, the student rates it and exports the feedback](docs/src/assets/gallery.gif)
+
+[`notebooks/demo_gallery.jl`](notebooks/demo_gallery.jl) shows every control and hint state. Open it in Pluto to try it. Section 1 is live and uses built-in mock models (no API key, no tokens); sections 2 to 5 show each state directly.
+
 ## Status and AI use disclosure
 
 > **Experimental grading.** The grading assistant (`PlutoAIFeedback.Grading` and `paif-grade`) is experimental. Use it to explore

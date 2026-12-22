@@ -212,6 +212,7 @@ const TESTENV = dirname(Base.active_project())
                 "@bind ai_live" => "begin\nai_live = true\nai_more_live = 1\nend",
                 "@bind ai_fb_live" => "ai_fb_live = Dict(\"rating\" => 1, \"comment\" => \"clear\", \"share_answer\" => true)",
                 "@bind ai_export" => "ai_export = 1",
+                "@bind response_text" => "response_text = \"Because squared numbers are smaller.\"",
             )
             codes = String[]
             for c in nb0.cells

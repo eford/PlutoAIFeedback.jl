@@ -20,6 +20,9 @@ check('checkbox has an accessible name', await cb.count() === 1);
 const box = await cb.boundingBox();
 check('checkbox target is at least 24px', box.width >= 23.5 && box.height >= 23.5, `${box.width}x${box.height}`);
 await cb.check();
+// the answer box starts empty (no answer, so no hint): type an answer first
+await bond('response_text').locator('textarea').fill('Because squared numbers are smaller.');
+await bond('response_text').locator('textarea').press('Tab');
 // 2. model picker via its label
 const picker = bond('ai_model').getByLabel('Model');
 check('model picker has an accessible name', await picker.count() === 1);
@@ -54,12 +57,12 @@ await page.waitForTimeout(1500);
 check('save is announced', /Saved/.test(await fb.locator('.paif-saved').innerText()));
 // 6. export
 await bond('ai_export').getByRole('button', { name: 'Export my feedback' }).click();
-const area = page.locator('xpath=//h3[contains(.,"Export")][last()]/following::div[contains(@class,"paif-export")][1]//textarea');
+const area = page.locator('xpath=(//div[contains(@class,"paif-export")])[1]//textarea');  // the live export (section 1), not the static samples
 await area.waitFor({ timeout: 30000 });
 const text = await area.inputValue();
-check('export text area has an accessible name', (await page.locator('xpath=//h3[contains(.,"Export")][last()]/following::div[contains(@class,"paif-export")][1]//label').count()) > 0);
+check('export text area has an accessible name', (await page.locator('xpath=(//div[contains(@class,"paif-export")])[1]//label').count()) > 0);
 check('export contains the rating and comment', /"rating":1/.test(text) && /"comment":"clear"/.test(text), text.slice(0, 120).replace(/\n/g, ' '));
-check('sharing was recorded only because it was ticked', /"answer":"Because squared numbers are bigger/.test(text));
+check('sharing was recorded only because it was ticked', /"answer":"Because squared numbers are smaller/.test(text));
 // 7. keyboard: Tab reaches a widget
 await page.keyboard.press('Tab');
 check('page is keyboard-navigable (focus moved)', (await page.evaluate(() => document.activeElement && document.activeElement.tagName)) !== 'BODY');

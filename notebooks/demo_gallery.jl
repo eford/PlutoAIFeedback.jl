@@ -22,14 +22,14 @@ end
 
 # ╔═╡ 6078e402-f6f6-11f1-b6aa-fbf659c03e13
 begin
-	using PlutoAIFeedback, JSON
+	using PlutoAIFeedback, JSON, PlutoUI
 end
 
 # ╔═╡ 60748006-f6f6-11f1-8265-771ced617bc5
 md"""
 # Gallery: every visual element, shown and hidden
 
-This notebook renders every box, button and input of PlutoAIFeedback in each state and in every combination of shown and hidden. Sections 1 to 4 are *static*: the states are built directly, so they appear instantly. Section 5 is *live*: real `@ai_hint` and `@ai_code_hint` cells talking to two built-in **mock** model servers (no API key, no tokens). Turn the checkboxes in section 5 on to see requests happen.
+This notebook renders every box, button and input of PlutoAIFeedback in each state and in every combination of shown and hidden. Section 1 is *live*: real `@ai_hint` and `@ai_code_hint` cells talking to two built-in **mock** model servers (no API key, no tokens). Turn the checkboxes in section 1 on to see requests happen. Sections 2 to 5 are *static*: the states are built directly, so they appear instantly.
 """
 
 # ╔═╡ 607eb060-f6f6-11f1-93e6-59f2272b897d
@@ -71,9 +71,100 @@ begin
 	nothing
 end
 
+# ╔═╡ 60d60826-f6f6-11f1-b799-0b70105e847b
+md"""
+## 1. Live example (mock model servers)
+
+Everything below is real: the controls are bound, and the hints come from the mock servers (the main model uses the Anthropic format; **Local Gemma** is served by the second mock in the OpenAI format). Tick *Hints on every question* to start.
+"""
+
+# ╔═╡ 60dba0ce-f6f6-11f1-8eeb-4745beb31417
+md"""
+- $(@bind ai_feedback_on ai_checkbox("Hints on every question"))
+- $(@bind ai_show_per_q ai_checkbox("Let me choose question by question"))
+- $(@bind ai_model ai_model_picker(paif_cfg))
+"""
+
+# ╔═╡ 60e263d2-f6f6-11f1-9cbf-39a5a9e7088e
+md"""
+### Question (graded, with a rubric)
+
+Why do we minimize the *sum of squared* residuals rather than the sum of the residuals themselves?
+"""
+
+# ╔═╡ 54e873f8-fdc4-11f1-b1d8-c9f23489ccac
+@bind response_text TextField((60, 3))
+
+# ╔═╡ 60e79aa8-f6f6-11f1-821b-5db2b1d22ac6
+response_live = isempty(strip(response_text)) ? missing : response_text
+
+# ╔═╡ 60ed998c-f6f6-11f1-9196-4b6e5d11e1a1
+md"""$(@bind ai_live (ai_show_per_q === true ? ai_checkbox("AI hint for this question") : html"")) $(@bind ai_more_live ai_second_opinion_button(paif_cfg))"""
+
+# ╔═╡ 60f2f1e0-f6f6-11f1-946e-cb9b0eaeb556
+fb_live = @ai_hint(paif_cfg, "demo-q1", response_live, ai_feedback_on | ai_live; model = ai_model, second_opinion = ai_more_live, feedback = ai_fb_live)
+
+# ╔═╡ 60f95eb6-f6f6-11f1-87c5-471bd9122c9c
+@bind ai_fb_live ai_feedback_widget(paif_cfg, "demo-q1")
+
+# ╔═╡ 53ea6195-d1b2-4dc9-98dd-ac956917c23f
+fb_live_second_opinion = fb_live.alt === nothing ? "not requested" : "from $(fb_live.alt.model)";
+
+# ╔═╡ 60ffb644-f6f6-11f1-8aee-0f33fb407cab
+md"""Result object for other cells: status **$(fb_live.status)**, rubric items met **$(count(fb_live.met))** of **$(length(fb_live.met))**, second opinion $(fb_live_second_opinion)."""
+
+# ╔═╡ 6105d196-f6f6-11f1-ae99-e3efdd818a6c
+md"""
+### Question (student code)
+
+Write `mean_abs(x)`: the mean of the absolute values of a vector of floats, without allocating a temporary array.
+"""
+
+# ╔═╡ 6113a9bc-f6f6-11f1-a9cf-5bebd8ab3610
+function mean_abs(x)
+	s = 0
+	for v in x
+		s += abs(v)
+	end
+	return s / (length(x) -1)
+end
+
+# ╔═╡ 6119fe32-f6f6-11f1-a120-4f7805c64c96
+@ai_code_hint(paif_cfg, "demo-code1", mean_abs, [([1.0, -2.0, 3.0],), ([-0.5],)], ai_feedback_on; expected = [2.0, 0.5], model = ai_model)
+
+# ╔═╡ 611f700e-f6f6-11f1-a2bc-5d0af8a5ca26
+md"""### Export
+
+Click to review exactly what has been recorded: $(@bind ai_export ai_button("Export my feedback"))
+"""
+
+# ╔═╡ 61258df4-f6f6-11f1-9ae5-979a80110376
+ai_feedback_export(paif_cfg, ai_export)
+
+# ╔═╡ 612b7ce8-f6f6-11f1-81f1-43fe1601d7d3
+md"""
+## Reference: what shows when
+
+| Element | Shown when | Hidden when |
+|:--|:--|:--|
+| Model picker | the instructor lists more than one model | one model |
+| "Ask another model" button | more than one model | one model |
+| Per-question checkbox | the student ticked "Let me choose question by question" | it is not ticked |
+| Hint box | hints are on for that question and an answer exists | hints off, or no answer yet |
+| "Fetching hint" box | a request is running | a result or an error has arrived |
+| Error box | the request failed (missing key, timeout, service error) | the request worked |
+| Second-opinion box | the student clicked "Ask another model" | not clicked, or one model |
+| Score in the hint title | graded exercise and `show_scores` is set | not graded, or `show_scores` unset |
+| Thumbs buttons | `feedback.rating` is true | false |
+| Comment box | `feedback.comment` is true | false |
+| "Include my answer" checkbox | `feedback.share_answer` is true | false (default) |
+| Whole feedback widget | the exercise has a `feedback` setting that is not `false` | no setting, or `false` |
+| Export text | the student clicked "Export my feedback" | not clicked |
+"""
+
 # ╔═╡ 6084ac92-f6f6-11f1-9b60-63a7924e4d19
 md"""
-## 1. Settings and per-question controls
+## 2. Settings and per-question controls
 
 Two things decide what the controls look like: whether the instructor lists **several models** or one (the model picker and the second-opinion button exist only with several), and whether the student ticked **"Let me choose question by question"** (which reveals a checkbox under each answer). The four combinations:
 """
@@ -119,7 +210,7 @@ combination("One model, per-question checkbox hidden", paif_cfg_single; per_ques
 
 # ╔═╡ 60a4cc34-f6f6-11f1-bd92-0790f2c93e12
 md"""
-## 2. Hint boxes
+## 3. Hint boxes
 
 A hint cell shows one of four states (nothing, fetching, the hint, or an error), and a **second opinion** from another model can add a second box in any of those states. The grid below shows every combination, then the graded variants.
 """
@@ -162,7 +253,7 @@ box_gallery([
 
 # ╔═╡ 60bab8a0-f6f6-11f1-8ae4-ff8b4d080475
 md"""
-## 3. Feedback widget
+## 4. Feedback widget
 
 The instructor decides, per exercise, which of the three inputs appear: **rating** (thumbs), **comment**, and **include my answer** (sharing). All eight combinations, plus feedback switched off:
 """
@@ -177,7 +268,7 @@ end
 
 # ╔═╡ 60c7c08e-f6f6-11f1-b2b5-276814362a29
 md"""
-## 4. Export of the student's feedback
+## 5. Export of the student's feedback
 
 Under the **Export my feedback** button, three outcomes: nothing before the button is clicked, a note when nothing was rated, and the text the student can copy.
 """
@@ -197,99 +288,16 @@ begin
 	HTML(join(("""<section><h3>$(s.title)</h3>$(sprint(show, MIME("text/html"), s.out))</section>""" for s in export_states), "\n"))
 end
 
-# ╔═╡ 60d60826-f6f6-11f1-b799-0b70105e847b
-md"""
-## 5. Live example (mock model servers)
-
-Everything below is real: the controls are bound, and the hints come from the mock servers (the main model uses the Anthropic format; **Local Gemma** is served by the second mock in the OpenAI format). Tick *Hints on every question* to start.
-"""
-
-# ╔═╡ 60dba0ce-f6f6-11f1-8eeb-4745beb31417
-md"""
-- $(@bind ai_feedback_on ai_checkbox("Hints on every question"))
-- $(@bind ai_show_per_q ai_checkbox("Let me choose question by question"))
-- $(@bind ai_model ai_model_picker(paif_cfg))
-"""
-
-# ╔═╡ 60e263d2-f6f6-11f1-9cbf-39a5a9e7088e
-md"""
-### Question (graded, with a rubric)
-
-Why do we minimize the *sum of squared* residuals rather than the sum of the residuals themselves?
-"""
-
-# ╔═╡ 60e79aa8-f6f6-11f1-821b-5db2b1d22ac6
-response_live = md"""Because squared numbers are bigger."""
-
-# ╔═╡ 60ed998c-f6f6-11f1-9196-4b6e5d11e1a1
-md"""$(@bind ai_live (ai_show_per_q === true ? ai_checkbox("AI hint for this question") : html"")) $(@bind ai_more_live ai_second_opinion_button(paif_cfg))"""
-
-# ╔═╡ 60f2f1e0-f6f6-11f1-946e-cb9b0eaeb556
-fb_live = @ai_hint(paif_cfg, "demo-q1", response_live, ai_feedback_on | ai_live; model = ai_model, second_opinion = ai_more_live, feedback = ai_fb_live)
-
-# ╔═╡ 60f95eb6-f6f6-11f1-87c5-471bd9122c9c
-@bind ai_fb_live ai_feedback_widget(paif_cfg, "demo-q1")
-
-# ╔═╡ 53ea6195-d1b2-4dc9-98dd-ac956917c23f
-fb_live_second_opinion = fb_live.alt === nothing ? "not requested" : "from **$(fb_live.alt.model)**";
-
-# ╔═╡ 60ffb644-f6f6-11f1-8aee-0f33fb407cab
-md"""Result object for other cells: status **$(fb_live.status)**, rubric items met **$(count(fb_live.met))** of **$(length(fb_live.met))**, second opinion $(fb_live_second_opinion)."""
-
-# ╔═╡ 6105d196-f6f6-11f1-ae99-e3efdd818a6c
-md"""
-### Question (student code)
-
-Write `mean_abs(x)`: the mean of the absolute values of a vector of floats, without allocating a temporary array.
-"""
-
-# ╔═╡ 6113a9bc-f6f6-11f1-a9cf-5bebd8ab3610
-function mean_abs(x)
-	s = 0
-	for v in x
-		s += abs(v)
-	end
-	return s / length(x)
-end
-
-# ╔═╡ 6119fe32-f6f6-11f1-a120-4f7805c64c96
-@ai_code_hint(paif_cfg, "demo-code1", mean_abs, [([1.0, -2.0, 3.0],), ([-0.5],)], ai_feedback_on; expected = [2.0, 0.5], model = ai_model)
-
-# ╔═╡ 611f700e-f6f6-11f1-a2bc-5d0af8a5ca26
-md"""### Export
-
-Click to review exactly what has been recorded: $(@bind ai_export ai_button("Export my feedback"))
-"""
-
-# ╔═╡ 61258df4-f6f6-11f1-9ae5-979a80110376
-ai_feedback_export(paif_cfg, ai_export)
-
-# ╔═╡ 612b7ce8-f6f6-11f1-81f1-43fe1601d7d3
-md"""
-## Reference: what shows when
-
-| Element | Shown when | Hidden when |
-|:--|:--|:--|
-| Model picker | the instructor lists more than one model | one model |
-| "Ask another model" button | more than one model | one model |
-| Per-question checkbox | the student ticked "Let me choose question by question" | it is not ticked |
-| Hint box | hints are on for that question and an answer exists | hints off, or no answer yet |
-| "Fetching hint" box | a request is running | a result or an error has arrived |
-| Error box | the request failed (missing key, timeout, service error) | the request worked |
-| Second-opinion box | the student clicked "Ask another model" | not clicked, or one model |
-| Score in the hint title | graded exercise and `show_scores` is set | not graded, or `show_scores` unset |
-| Thumbs buttons | `feedback.rating` is true | false |
-| Comment box | `feedback.comment` is true | false |
-| "Include my answer" checkbox | `feedback.share_answer` is true | false (default) |
-| Whole feedback widget | the exercise has a `feedback` setting that is not `false` | no setting, or `false` |
-| Export text | the student clicked "Export my feedback" | not clicked |
-"""
-
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
 [deps]
 JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
 PlutoAIFeedback = "8db25a3d-c78a-4241-96de-27bf6ffcdc30"
+PlutoUI = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
+
+[compat]
+JSON = "~1.14.0"
+PlutoAIFeedback = "~0.1.0"
 """
 
 # ╔═╡ 00000000-0000-0000-0000-000000000002
@@ -298,7 +306,13 @@ PLUTO_MANIFEST_TOML_CONTENTS = """
 
 julia_version = "1.13.4"
 manifest_format = "2.1"
-project_hash = "55a4886ae495dea10dedaa7dd5834c3fc043950a"
+project_hash = "16dd5ab6ca9eab3ad8e4d40b43b8ed4033a442b5"
+
+[[deps.AbstractPlutoDingetjes]]
+git-tree-sha1 = "e71ee7b4aa06b045259a7d6101e1cb45ad140bce"
+registries = "General"
+uuid = "6e696c72-6542-2067-7265-42206c756150"
+version = "1.4.1"
 
 [[deps.ArgTools]]
 uuid = "0dad84c5-d112-42e6-8d28-ef12dabb789f"
@@ -329,6 +343,17 @@ git-tree-sha1 = "970758a3d591a2a5c2a907c53f2e2f8c1b1d3537"
 registries = "General"
 uuid = "944b1d66-785c-5afd-91f1-9de20f533193"
 version = "0.7.9"
+
+[[deps.ColorTypes]]
+deps = ["FixedPointNumbers", "Random"]
+git-tree-sha1 = "af523e59de94de05b9b367a2ca4d63233aacd222"
+registries = "General"
+uuid = "3da002f7-5984-5a60-b8a6-cbb66c0b333f"
+version = "0.12.5"
+weakdeps = ["StyledStrings"]
+
+    [deps.ColorTypes.extensions]
+    StyledStringsExt = "StyledStrings"
 
 [[deps.Compiler]]
 git-tree-sha1 = "382d79bfe72a406294faca39ef0c3cef6e6ce1f1"
@@ -361,12 +386,40 @@ version = "1.0.7"
 uuid = "7b1f6079-737a-58dc-b8bc-7a2ca5c1b5ee"
 version = "1.11.0"
 
+[[deps.FixedPointNumbers]]
+deps = ["Random", "Statistics"]
+git-tree-sha1 = "59af96b98217c6ef4ae0dfe065ac7c20831d1a84"
+registries = "General"
+uuid = "53c48c17-4a7d-5ca2-90c5-79b7896eea93"
+version = "0.8.6"
+
 [[deps.HTTP]]
 deps = ["Base64", "CodecZlib", "Dates", "EnumX", "Logging", "PrecompileTools", "Random", "Reseau", "SHA", "TranscodingStreams", "URIs", "UUIDs", "Zlib_jll"]
 git-tree-sha1 = "7963b98f0b1245eda5ca7c2905af73767b52edba"
 registries = "General"
 uuid = "cd3eb016-35fb-5094-929b-558a96fad6f3"
 version = "2.18.0"
+
+[[deps.Hyperscript]]
+deps = ["Test"]
+git-tree-sha1 = "179267cfa5e712760cd43dcae385d7ea90cc25a4"
+registries = "General"
+uuid = "47d2ed2b-36de-50cf-bf87-49c2cf4b8b91"
+version = "0.0.5"
+
+[[deps.HypertextLiteral]]
+deps = ["Tricks"]
+git-tree-sha1 = "d1a86724f81bcd184a38fd284ce183ec067d71a0"
+registries = "General"
+uuid = "ac1192a8-f4b3-4bfe-ba22-af5b92cd3ab2"
+version = "1.0.0"
+
+[[deps.IOCapture]]
+deps = ["Logging", "Random"]
+git-tree-sha1 = "0ee181ec08df7d7c911901ea38baf16f755114dc"
+registries = "General"
+uuid = "b5f81e59-6552-4d32-b1f0-c071b021bf89"
+version = "1.0.0"
 
 [[deps.InteractiveUtils]]
 deps = ["Markdown"]
@@ -429,6 +482,11 @@ version = "1.11.104+0"
 uuid = "8f399da3-3557-5675-b5ff-fb832c97cbdb"
 version = "1.11.0"
 
+[[deps.LinearAlgebra]]
+deps = ["Libdl", "OpenBLAS_jll", "libblastrampoline_jll"]
+uuid = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+version = "1.13.0"
+
 [[deps.Logging]]
 uuid = "56ddb016-857b-54e1-b83d-db4d58db5568"
 version = "1.11.0"
@@ -439,6 +497,12 @@ git-tree-sha1 = "cb50f244efb843c6a05f5ad11b450177cc1538e1"
 registries = "General"
 uuid = "6f1432cf-f94c-5a45-995e-cdbf5db27b0b"
 version = "3.10.3"
+
+[[deps.MIMEs]]
+git-tree-sha1 = "c64d943587f7187e751162b3b84445bbbd79f691"
+registries = "General"
+uuid = "6c6e2e6c-3030-632d-7369-2d6c69616d65"
+version = "1.1.0"
 
 [[deps.Markdown]]
 deps = ["Base64", "JuliaSyntaxHighlighting", "StyledStrings"]
@@ -452,6 +516,11 @@ version = "2026.11.5"
 [[deps.NetworkOptions]]
 uuid = "ca575930-c2e3-43a9-ace4-1e988b2c1908"
 version = "1.3.0"
+
+[[deps.OpenBLAS_jll]]
+deps = ["Artifacts", "CompilerSupportLibraries_jll", "Libdl"]
+uuid = "4536629a-c528-5b80-bd46-f80d51c5b363"
+version = "0.3.30+1"
 
 [[deps.OpenSSL_jll]]
 deps = ["Artifacts", "Libdl"]
@@ -497,6 +566,13 @@ registries = "General"
 uuid = "0ff47ea0-7a50-410d-8455-4348d5de0420"
 version = "0.1.8"
 
+[[deps.PlutoUI]]
+deps = ["AbstractPlutoDingetjes", "Base64", "ColorTypes", "Dates", "Downloads", "FixedPointNumbers", "Hyperscript", "HypertextLiteral", "IOCapture", "InteractiveUtils", "Logging", "MIMEs", "Markdown", "Random", "Reexport", "URIs", "UUIDs"]
+git-tree-sha1 = "9869376035f47756b8b8e711fd0d06a06d51da6f"
+registries = "General"
+uuid = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
+version = "0.7.84"
+
 [[deps.PrecompileTools]]
 deps = ["Preferences"]
 git-tree-sha1 = "1e697ad6f68af89cd3651bbe9b4a7b5d800adf5a"
@@ -525,6 +601,12 @@ version = "1.11.0"
 deps = ["SHA"]
 uuid = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 version = "1.11.0"
+
+[[deps.Reexport]]
+git-tree-sha1 = "45e428421666073eab6f2da5c9d310d99bb12f9b"
+registries = "General"
+uuid = "189a3867-3050-52da-a836-e630ba90ab69"
+version = "1.2.2"
 
 [[deps.Reseau]]
 deps = ["NetworkOptions", "OpenSSL_jll", "PrecompileTools", "Random", "SHA"]
@@ -558,6 +640,19 @@ version = "1.11.0"
 uuid = "6462fe0b-24de-5631-8697-dd941f90decc"
 version = "1.11.0"
 
+[[deps.Statistics]]
+deps = ["LinearAlgebra"]
+git-tree-sha1 = "e2b53ce13a53367e96601081e33d34746b571bad"
+registries = "General"
+uuid = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
+version = "1.11.5"
+
+    [deps.Statistics.extensions]
+    SparseArraysExt = ["SparseArrays"]
+
+    [deps.Statistics.weakdeps]
+    SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
+
 [[deps.StructUtils]]
 deps = ["Dates", "UUIDs"]
 git-tree-sha1 = "d9cfc07e1d1a8985aa9d03870d642b5d7ab2cf33"
@@ -590,11 +685,22 @@ deps = ["Dates"]
 uuid = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
 version = "1.0.3"
 
+[[deps.Test]]
+deps = ["InteractiveUtils", "Logging", "Random", "Serialization"]
+uuid = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+version = "1.11.0"
+
 [[deps.TranscodingStreams]]
 git-tree-sha1 = "0c45878dcfdcfa8480052b6ab162cdd138781742"
 registries = "General"
 uuid = "3bb67fe8-82b1-5028-8e26-92a6c54297fa"
 version = "0.11.3"
+
+[[deps.Tricks]]
+git-tree-sha1 = "311349fd1c93a31f783f977a71e8b062a57d4101"
+registries = "General"
+uuid = "410a4b4d-49e4-4fbc-ab6d-cb71b17b3775"
+version = "0.1.13"
 
 [[deps.URIs]]
 deps = ["Serialization"]
@@ -622,6 +728,11 @@ deps = ["CompilerSupportLibraries_jll", "Libdl"]
 uuid = "3161d3a3-bdf6-5164-811a-617609db77b4"
 version = "1.5.7+1"
 
+[[deps.libblastrampoline_jll]]
+deps = ["Artifacts", "Libdl"]
+uuid = "8e850b90-86db-534c-a0d3-1478176c7d93"
+version = "5.15.0+0"
+
 [[deps.nghttp2_jll]]
 deps = ["Artifacts", "CompilerSupportLibraries_jll", "Libdl"]
 uuid = "8e850ede-7688-5339-a07c-302acd2aaf8d"
@@ -636,6 +747,22 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╟─60748006-f6f6-11f1-8265-771ced617bc5
 # ╠═6078e402-f6f6-11f1-b6aa-fbf659c03e13
 # ╟─607eb060-f6f6-11f1-93e6-59f2272b897d
+# ╟─60d60826-f6f6-11f1-b799-0b70105e847b
+# ╟─60dba0ce-f6f6-11f1-8eeb-4745beb31417
+# ╟─60e263d2-f6f6-11f1-9cbf-39a5a9e7088e
+# ╠═54e873f8-fdc4-11f1-b1d8-c9f23489ccac
+# ╠═60e79aa8-f6f6-11f1-821b-5db2b1d22ac6
+# ╟─60ed998c-f6f6-11f1-9196-4b6e5d11e1a1
+# ╟─60f2f1e0-f6f6-11f1-946e-cb9b0eaeb556
+# ╟─60f95eb6-f6f6-11f1-87c5-471bd9122c9c
+# ╟─53ea6195-d1b2-4dc9-98dd-ac956917c23f
+# ╟─60ffb644-f6f6-11f1-8aee-0f33fb407cab
+# ╟─6105d196-f6f6-11f1-ae99-e3efdd818a6c
+# ╠═6113a9bc-f6f6-11f1-a9cf-5bebd8ab3610
+# ╟─6119fe32-f6f6-11f1-a120-4f7805c64c96
+# ╟─611f700e-f6f6-11f1-a2bc-5d0af8a5ca26
+# ╟─61258df4-f6f6-11f1-9ae5-979a80110376
+# ╟─612b7ce8-f6f6-11f1-81f1-43fe1601d7d3
 # ╟─6084ac92-f6f6-11f1-9b60-63a7924e4d19
 # ╟─608a0746-f6f6-11f1-9fb9-f73bc056e066
 # ╟─608f2adc-f6f6-11f1-ac74-4d2112036515
@@ -650,20 +777,5 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╟─60c07718-f6f6-11f1-9a69-491d2d32c3c8
 # ╟─60c7c08e-f6f6-11f1-b2b5-276814362a29
 # ╟─60cfa7b0-f6f6-11f1-88ed-155e6fa7c519
-# ╟─60d60826-f6f6-11f1-b799-0b70105e847b
-# ╟─60dba0ce-f6f6-11f1-8eeb-4745beb31417
-# ╟─60e263d2-f6f6-11f1-9cbf-39a5a9e7088e
-# ╠═60e79aa8-f6f6-11f1-821b-5db2b1d22ac6
-# ╟─60ed998c-f6f6-11f1-9196-4b6e5d11e1a1
-# ╟─60f2f1e0-f6f6-11f1-946e-cb9b0eaeb556
-# ╟─60f95eb6-f6f6-11f1-87c5-471bd9122c9c
-# ╟─53ea6195-d1b2-4dc9-98dd-ac956917c23f
-# ╟─60ffb644-f6f6-11f1-8aee-0f33fb407cab
-# ╟─6105d196-f6f6-11f1-ae99-e3efdd818a6c
-# ╠═6113a9bc-f6f6-11f1-a9cf-5bebd8ab3610
-# ╟─6119fe32-f6f6-11f1-a120-4f7805c64c96
-# ╟─611f700e-f6f6-11f1-a2bc-5d0af8a5ca26
-# ╟─61258df4-f6f6-11f1-9ae5-979a80110376
-# ╟─612b7ce8-f6f6-11f1-81f1-43fe1601d7d3
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002
