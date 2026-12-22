@@ -57,11 +57,9 @@ Exercise ids must be unique across all notebooks that share a folder (and so a c
 
 ## Installing the package
 
-The package targets the Julia General registry, so notebooks only need `using PlutoAIFeedback`
-and Pluto's built-in package manager installs it. Until it is registered, use a development copy:
-in the notebook's embedded environment, `PAT.pkg_develop!` (pluto-skills) or, in a REPL,
-`Pkg.develop(path = "...")`. Note that a notebook then records an absolute path and will not run on other machines.
-The demo notebooks in this repository avoid that: they activate the shared environment in `notebooks/` (`Pkg.activate(dirname(@__FILE__))`), whose `Project.toml` points at the repository with the *relative* path `".."`. After cloning, run `Pkg.instantiate()` in that environment once (there is no committed manifest); Pluto's package manager is off for them.
+PlutoAIFeedback is in the Julia General registry, so notebooks only need `using PlutoAIFeedback`
+and Pluto's built-in package manager installs it. The demo notebooks in this repository use that same embedded setup, so opening one installs what it needs.
+To try unreleased changes from a clone of this repository, see "Testing unreleased changes" below.
 
 ## Migrating from a pasted-in cell
 
@@ -69,10 +67,9 @@ Older notebooks pasted a `begin ... end` setup cell defining `DATA_URL`, `CLASS_
 Replace that cell with `using PlutoAIFeedback` and a `paif_cfg = AIFeedbackConfig(...)` cell, and add `paif_cfg,` as the first argument of each
 `@ai_hint`. Existing `ai_feedback_data.bin` files keep working (same encryption). The hint cache has a new format and file name (`ai_feedback_cache.jsonl`), so hints cached by earlier versions are simply not reused; the old `ai_feedback_cache.json` is ignored and can be deleted.
 
-## Testing locally before the package is registered
+## Testing unreleased changes
 
-Pluto's built-in package manager only installs registered packages, so while PlutoAIFeedback is unregistered a notebook cannot simply say `using PlutoAIFeedback`.
-Work from the repository folder (`PKG` below) in these layers, cheapest first:
+Notebooks that say `using PlutoAIFeedback` get the registered release. To test changes that are not released yet, work from the repository folder (`PKG` below) in these layers, cheapest first:
 
 1. **Offline test suite** (no key, no network except localhost):
    ```
@@ -85,17 +82,13 @@ Work from the repository folder (`PKG` below) in these layers, cheapest first:
 2. **A real model** (uses tokens, except for a local server): set the `PLUTOAIFEEDBACK_LIVE_*` variables (see below) and run the same `Pkg.test()`.
    For example with Ollama: `PLUTOAIFEEDBACK_LIVE_URL=http://localhost:11434/v1 PLUTOAIFEEDBACK_LIVE_KEY=ollama PLUTOAIFEEDBACK_LIVE_BACKEND=openai PLUTOAIFEEDBACK_LIVE_MODEL=<tag> PLUTOAIFEEDBACK_LIVE_TIMEOUT=300`.
 3. **A notebook, by hand.** The demos in `notebooks/` already work from a clone (see "Installing the package"): `demo_student.jl` builds its own demo data file the first time and offers Claude Haiku only if an API key is set, local models only if Ollama is running, and a mock model otherwise.
-   To use a notebook elsewhere, copy it and make the package resolvable in that copy. Either:
-   - with pluto-skills: `PAT.pkg_develop!("copy_of_demo.jl", "/absolute/path/to/PKG")`, then open it in Pluto (this keeps Pluto's package manager on); or
-   - in the notebook's first cell: `import Pkg; Pkg.activate(mktempdir()); Pkg.develop(path = "/absolute/path/to/PKG")`. This switches Pluto's package manager *off* for that notebook, which is fine for a scratch copy.
-   Either way the notebook records an absolute path, so never commit or hand out such a copy. With no API key and no local model the demo uses the mock server; to try a real model, export
+   To try unreleased code in a notebook copy, make the package resolve to the clone: with pluto-skills, `PAT.pkg_develop!("copy_of_demo.jl", "/absolute/path/to/PKG")`, then open it in Pluto (this keeps Pluto's package manager on).
+   That records an absolute path, so never commit or hand out such a copy. A notebook that only says `using PlutoAIFeedback` needs no such step. With no API key and no local model the demo uses the mock server; to try a real model, export
    `PAIF_URL` and `PAIF_API_KEY` in the shell **before** starting Julia/Pluto from it.
-4. **A student-like environment.** Check that a clean install works: `JULIA_DEPOT_PATH=$(mktemp -d) julia -e 'using Pkg; Pkg.develop(path="PKG"); using PlutoAIFeedback'`
+4. **A student-like environment.** Check that a clean install of the release works: `JULIA_DEPOT_PATH=$(mktemp -d) julia -e 'using Pkg; Pkg.add("PlutoAIFeedback"); using PlutoAIFeedback'`
    (slow: it reinstalls everything). Also open a notebook with Pluto's package manager on to see that the first run installs dependencies.
-5. **The closest dress rehearsal for registration: a local registry.** A private registry (for example with LocalRegistry.jl: `register("PlutoAIFeedback"; registry = "MyLocalRegistry")`) lets a test notebook
-   use a plain `using PlutoAIFeedback` with Pluto's package manager on, as students will. This step has not been tried for this package; follow the LocalRegistry.jl docs.
-6. **Before registering:** tests green on Julia 1.10 and current; every dependency (including stdlibs) has a `[compat]` entry; no course-specific text (`grep -riE 'astro|lab ?[0-9]|416|psu' .`);
-   `version` set; a tagged release. Registration itself goes through the JuliaRegistrator bot and AutoMerge checks; read the current General registry guidelines first.
+5. **Before a release:** tests green on Julia 1.10 and current; every dependency (including stdlibs) has a `[compat]` entry; no course-specific text (`grep -riE 'astro|lab ?[0-9]|416|psu' .`);
+   `version` bumped in `Project.toml` and a tagged release. New versions reach the General registry through the usual registration process; read the current General registry guidelines first.
 
 ## One list, several providers (Claude, an OpenAI-style model, Ollama)
 

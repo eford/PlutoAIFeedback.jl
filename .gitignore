@@ -26,3 +26,6 @@ docs/build/
 
 # coverage output
 *.cov
+
+# local development environment for the notebooks (the demos embed their own packages)
+notebooks/Project.toml

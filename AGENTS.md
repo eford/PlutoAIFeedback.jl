@@ -23,7 +23,7 @@ questions, reference answers and prompts in `exercises.json`, encrypt it (`build
 - `src/instructor.jl` `build_data`, `validate_exercises`, `check_setup` (prints only problems unless `verbose = true`; always returns a `Bool`), `check_notebook`, `new_exercises_template`, `DEFAULT_SYSTEM_PROMPT`.
 - `src/mock.jl` `MockServer`: local fake model for both formats (and, with `ollama_models`, a fake Ollama `/api/tags`); it validates request shapes (returns 400 on malformed requests, and when "exactly N" verdicts are requested but fewer than N numbered rubric items are in the user message).
 - `templates/exercises.example.json` generic example; regenerate from `DEFAULT_SYSTEM_PROMPT` if that changes.
-- `notebooks/` demo notebooks (`demo_student.jl`, `demo_instructor.jl`, `demo_gallery.jl`; class key `demo-class-key`) sharing the environment `notebooks/Project.toml` (the package at the relative path `..`; the manifest is git-ignored). No data file is committed: `demo_student.jl` builds `ai_feedback_data.bin` from the template the first time and offers only the models this machine can use (Haiku with an API key, a running Ollama's models, else a separate `mock` model). `ai_feedback_data_dev.bin`, if present, is used instead (an instructor notebook of your own can write it).
+- `notebooks/` demo notebooks (`demo_student.jl`, `demo_instructor.jl`, `demo_gallery.jl`; class key `demo-class-key`), each with an embedded Pluto environment that lists the registered PlutoAIFeedback and JSON. No data file is committed: `demo_student.jl` builds `ai_feedback_data.bin` from the template the first time and offers only the models this machine can use (Haiku with an API key, a running Ollama's models, else a separate `mock` model). `ai_feedback_data_dev.bin`, if present, is used instead (an instructor notebook of your own can write it).
 - `bin/run-pluto.example.sh` launcher template that sets the `PAIF_*` variables and starts Pluto; the filled-in `bin/run-pluto.sh` is git-ignored so keys are never committed.
 - `skills/pluto-ai-feedback/` the instructor skill. `extras/worker/` unused legacy Worker (kept on purpose; do not delete).
 - `test/runtests.jl` + `test/features.jl` + `test/review_fixes.jl` unit tests (`test/grading.jl` for the Grading submodule; `bin/paif-grade.jl` and `bin/collect_helpers.jl` are loaded into scratch modules by the tests); `test/live.jl` real-model tests, skipped unless `PLUTOAIFEEDBACK_LIVE_*` variables are set (CI sets none); `test/pluto_headless.jl` runs `@ai_hint` in a headless Pluto against the mock server.
@@ -46,7 +46,7 @@ Manage notebook dependencies with the pluto-skills (`PAT.pkg_add!`, `pkg_rm!`, `
 - The class key is obfuscation, not security; keep docs honest about that. Never commit `exercises.json`, any `.bin` file, API keys, `.dev.vars` or a filled-in `bin/run-pluto.sh`.
 - Never send `temperature` (some models reject it). Truncate answers to `MAX_RESPONSE_CHARS`. Student text goes inside `<student_answer>` tags.
 - Keep dependencies minimal (HTTP, JSON, PlutoLinks + stdlibs). JSON.jl, not JSON3.jl. Pluto-only render helpers use Markdown admonitions, not PlutoTeachingTools.
-- The package is intended for the General registry: keep `[compat]` complete (including stdlibs), MIT license, semver.
+- The package is registered in the General registry: keep `[compat]` complete (including stdlibs), MIT license, semver. Never add `[sources]` path entries to a committed `Project.toml`; test unreleased code with `pkg_develop!` in a copy.
 
 - The cache file is append-only JSON Lines (`src/cache.jl`, written through `append_jsonl`): header `{"format":2}`, one entry per line, never merged, rewritten or renamed; unreadable lines are skipped; a new entry always starts on its own line. Changing the entry layout needs a new `CACHE_FORMAT`. Keys include `PROMPT_HASH` (a hash of every prompt text in `prompts.jl`, computed automatically; add any new prompt text to `prompt_hash`), the data `version`, and the model when it is not the default. No student text on disk.
 - `AIHint.score`/`.max` are computed from `met` and `points` (`getproperty`), never stored.
@@ -74,6 +74,6 @@ Manage notebook dependencies with the pluto-skills (`PAT.pkg_add!`, `pkg_rm!`, `
 BlueStyle (4-space indent in `src/`; tabs are fine in notebook files). Put a space after an integer and before a `.` used for broadcasting (`1 .+ x`).
 
 ## Pitfalls
-- A cell calling `Pkg.activate` makes Pluto turn its package manager off for that notebook. The demos do this on purpose (they activate `notebooks/`, whose `Project.toml` points at the package by the relative path `..`), so they need `Pkg.instantiate()` once after a clone.
-- Pluto notebooks that `using PlutoAIFeedback` need it resolvable: registered, the shared relative-path environment of the demos, or `pkg_develop!` for local testing (an absolute path: do not commit such a notebook).
+- A cell calling `Pkg.activate` makes Pluto turn its package manager off for that notebook. The demos do not call it, so Pluto installs their packages on first open.
+- Pluto notebooks that `using PlutoAIFeedback` resolve it from the General registry. For unreleased code, use `pkg_develop!` on a copy (an absolute path: do not commit such a copy).
 - WSL `/mnt/c` has no file-change notifications; Revise falls back to polling.

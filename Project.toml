@@ -1,6 +1,6 @@
 name = "PlutoAIFeedback"
 uuid = "8db25a3d-c78a-4241-96de-27bf6ffcdc30"
-version = "0.1.0"
+version = "0.1.1"
 authors = ["Eric Ford <eford@psu.edu>"]
 
 [deps]

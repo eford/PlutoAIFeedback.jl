@@ -39,11 +39,11 @@ Full documentation: <https://eford.github.io/PlutoAIFeedback.jl/dev/>
 
 ## Quick start
 
-The package is not yet in the General registry. Until it is, install from GitHub:
+PlutoAIFeedback is in the General registry. In a Pluto notebook, `using PlutoAIFeedback` is enough: Pluto's package manager installs it. From a REPL:
 
 ```julia
 using Pkg
-Pkg.add(url = "https://github.com/eford/PlutoAIFeedback.jl")
+Pkg.add("PlutoAIFeedback")
 ```
 
 Then, in a Pluto notebook:

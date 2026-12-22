@@ -208,8 +208,6 @@ const TESTENV = dirname(Base.active_project())
                 joinpath(@__DIR__, "..", "notebooks", "demo_gallery.jl")
             )
             swap = Dict(
-                # the gallery activates its own environment; the test already activates TESTENV (and `import Pkg` twice is an error)
-                "Pkg.activate(dirname(@__FILE__))" => "using PlutoAIFeedback, JSON",
                 "@bind ai_feedback_on" => "begin\nai_feedback_on = true\nai_show_per_q = true\nai_model = \"local-gemma\"\nend",
                 "@bind ai_live" => "begin\nai_live = true\nai_more_live = 1\nend",
                 "@bind ai_fb_live" => "ai_fb_live = Dict(\"rating\" => 1, \"comment\" => \"clear\", \"share_answer\" => true)",

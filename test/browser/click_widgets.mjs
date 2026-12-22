@@ -1,6 +1,6 @@
 // Clicks every custom widget of notebooks/demo_gallery.jl in a real browser and checks that bonds update, names exist, and the
 // hint / second opinion / rating / export flow works. Not run by Pkg.test (it needs Playwright and a live notebook).
-//   1. Start the gallery with the package available:  PAT.pkg_develop!(copy_of_gallery, path_to_this_repo); PAT.start_server(copy_of_gallery)
+//   1. Start the gallery with the package available:  PAT.start_server(copy_of_gallery)  (the registered release; to test unreleased changes first run PAT.pkg_develop!(copy_of_gallery, path_to_this_repo))
 //   2. In a folder with `npm i playwright`:           node click_widgets.mjs "<edit URL with ?secret=...>"
 // (pluto-skills' tools/browser needs `browser.newContext()` in a11y_audit.mjs for axe; see AGENTS.md.)
 import { chromium } from 'playwright';
