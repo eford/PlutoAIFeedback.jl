@@ -52,7 +52,8 @@ begin
 		dir = mktempdir(gallery_dir; cleanup = false)
 		write(joinpath(dir, "exercises.json"), JSON.json(data))
 		build_data("gallery-key"; src = joinpath(dir, "exercises.json"), dst = joinpath(dir, "ai_feedback_data.bin"))
-		return AIFeedbackConfig(dir; class_key = "gallery-key")
+		# Mock servers do not count as models, so by default the AI features would be hidden.
+		return AIFeedbackConfig(dir; class_key = "gallery-key", show_without_model = true)
 	end
 
 	local_model = Dict("id" => "local-gemma", "label" => "Local Gemma (OpenAI format, second mock server)",
@@ -80,8 +81,8 @@ Everything below is real: the controls are bound, and the hints come from the mo
 
 # ╔═╡ 60dba0ce-f6f6-11f1-8eeb-4745beb31417
 md"""
-- $(@bind ai_feedback_on ai_checkbox("Hints on every question"))
-- $(@bind ai_show_per_q ai_checkbox("Let me choose question by question"))
+- $(@bind ai_feedback_on ai_checkbox(paif_cfg, "Hints on every question"))
+- $(@bind ai_show_per_q ai_checkbox(paif_cfg, "Let me choose question by question"))
 - $(@bind ai_model ai_model_picker(paif_cfg))
 """
 
@@ -99,7 +100,7 @@ Why do we minimize the *sum of squared* residuals rather than the sum of the res
 response_live = isempty(strip(response_text)) ? missing : response_text
 
 # ╔═╡ 60ed998c-f6f6-11f1-9196-4b6e5d11e1a1
-md"""$(@bind ai_live (ai_show_per_q === true ? ai_checkbox("AI hint for this question") : html"")) $(@bind ai_more_live ai_second_opinion_button(paif_cfg))"""
+md"""$(@bind ai_live (ai_show_per_q === true ? ai_checkbox(paif_cfg, "AI hint for this question") : html"")) $(@bind ai_more_live ai_second_opinion_button(paif_cfg))"""
 
 # ╔═╡ 60f2f1e0-f6f6-11f1-946e-cb9b0eaeb556
 fb_live = @ai_hint(paif_cfg, "demo-q1", response_live, ai_feedback_on | ai_live; model = ai_model, second_opinion = ai_more_live, feedback = ai_fb_live)
@@ -174,14 +175,14 @@ begin
 	# Unbound copies of the real controls, so every combination can be shown at once.
 	function settings_panel(cfg)
 		md"""
-- $(ai_checkbox("Hints on every question"))
-- $(ai_checkbox("Let me choose question by question"))
+- $(ai_checkbox(cfg, "Hints on every question"))
+- $(ai_checkbox(cfg, "Let me choose question by question"))
 - $(ai_model_picker(cfg))
 """
 	end
 
 	function question_controls(cfg; per_question)
-		md"""$(per_question ? ai_checkbox("AI hint for this question") : html"") $(ai_second_opinion_button(cfg))"""
+		md"""$(per_question ? ai_checkbox(cfg, "AI hint for this question") : html"") $(ai_second_opinion_button(cfg))"""
 	end
 
 	function combination(title, cfg; per_question)
@@ -297,16 +298,16 @@ PlutoUI = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
 
 [compat]
 JSON = "~1.14.0"
-PlutoAIFeedback = "~0.1.0"
+PlutoAIFeedback = "0.2"
 """
 
 # ╔═╡ 00000000-0000-0000-0000-000000000002
 PLUTO_MANIFEST_TOML_CONTENTS = """
 # This file is machine-generated - editing it directly is not advised
 
-julia_version = "1.13.4"
+julia_version = "1.13.5"
 manifest_format = "2.1"
-project_hash = "16dd5ab6ca9eab3ad8e4d40b43b8ed4033a442b5"
+project_hash = "752249397df64a78c618e32d7a29e7e46f2a4f47"
 
 [[deps.AbstractPlutoDingetjes]]
 git-tree-sha1 = "e71ee7b4aa06b045259a7d6101e1cb45ad140bce"
@@ -461,7 +462,7 @@ version = "1.0.0"
 [[deps.LibCURL_jll]]
 deps = ["Artifacts", "CompilerSupportLibraries_jll", "LibSSH2_jll", "Libdl", "OpenSSL_jll", "Zlib_jll", "Zstd_jll", "nghttp2_jll"]
 uuid = "deac9b47-8bc7-5906-a0fe-35ac56dc84c0"
-version = "8.22.0+0"
+version = "8.23.0+0"
 
 [[deps.LibGit2]]
 deps = ["LibGit2_jll", "NetworkOptions", "Printf", "SHA"]
@@ -511,7 +512,7 @@ version = "1.11.0"
 
 [[deps.MozillaCACerts_jll]]
 uuid = "14a3606d-f60d-562e-9121-12d972cd8159"
-version = "2026.11.5"
+version = "2026.12.3"
 
 [[deps.NetworkOptions]]
 uuid = "ca575930-c2e3-43a9-ace4-1e988b2c1908"
@@ -525,7 +526,7 @@ version = "0.3.30+1"
 [[deps.OpenSSL_jll]]
 deps = ["Artifacts", "Libdl"]
 uuid = "458c3c95-2e84-50aa-8efc-19380b2a3a95"
-version = "3.5.8+0"
+version = "3.5.10+0"
 
 [[deps.OrderedCollections]]
 git-tree-sha1 = "b079a6affebde167dad8ffe0d670b53917fbcb68"
@@ -536,7 +537,7 @@ version = "2.0.3"
 [[deps.PCRE2_jll]]
 deps = ["Artifacts", "Libdl"]
 uuid = "efcefdf7-47ab-520b-bdef-62a2eaa19f15"
-version = "10.47.0+0"
+version = "10.49.1+0"
 
 [[deps.Parsers]]
 deps = ["Dates", "PrecompileTools"]
@@ -546,11 +547,11 @@ uuid = "69de0a69-1ddd-5017-9359-2bf0b02dc9f0"
 version = "3.0.6"
 
 [[deps.PlutoAIFeedback]]
-deps = ["Base64", "Downloads", "HTTP", "InteractiveUtils", "JSON", "Markdown", "PlutoLinks", "SHA", "Sockets"]
-git-tree-sha1 = "ebeb1681546dbe35ff724f36d6c9c6222b6146d1"
+deps = ["Base64", "Downloads", "HTTP", "InteractiveUtils", "JSON", "Markdown", "PlutoLinks", "SHA", "Sockets", "TOML"]
+git-tree-sha1 = "caad598bc0ee87c47161ea427d185d1e7274151c"
 registries = "General"
 uuid = "8db25a3d-c78a-4241-96de-27bf6ffcdc30"
-version = "0.1.0"
+version = "0.2.0"
 
 [[deps.PlutoHooks]]
 deps = ["InteractiveUtils", "Markdown", "UUIDs"]
@@ -721,12 +722,12 @@ version = "1.11.0"
 [[deps.Zlib_jll]]
 deps = ["Libdl"]
 uuid = "83775a58-1f1d-513f-b197-d71354ab007a"
-version = "1.3.2+0"
+version = "1.4.0+0"
 
 [[deps.Zstd_jll]]
 deps = ["CompilerSupportLibraries_jll", "Libdl"]
 uuid = "3161d3a3-bdf6-5164-811a-617609db77b4"
-version = "1.5.7+1"
+version = "1.6.0+1"
 
 [[deps.libblastrampoline_jll]]
 deps = ["Artifacts", "Libdl"]

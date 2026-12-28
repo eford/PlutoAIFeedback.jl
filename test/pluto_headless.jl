@@ -262,13 +262,10 @@ const TESTENV = dirname(Base.active_project())
                 "@bind ai_export" => "ai_export = 1",
                 "@bind response_text" => "response_text = \"Because squared numbers are smaller.\"",
             )
-            # Its only models are mock servers in the notebook's own process. The notebook itself is pinned to a release without
-            # `show_without_model`; once it uses 0.2, set the option there and drop this line.
-            visible = "class_key = \"gallery-key\")" => "class_key = \"gallery-key\", show_without_model = true)"
             codes = String[]
             for c in nb0.cells
                 i = findfirst(k -> occursin(k, c.code), collect(keys(swap)))
-                push!(codes, i === nothing ? replace(c.code, visible) : swap[collect(keys(swap))[i]])
+                push!(codes, i === nothing ? c.code : swap[collect(keys(swap))[i]])
             end
             cells = [
                 Pluto.Cell("begin\nimport Pkg; Pkg.activate(\"$(TESTENV)\")\nend"),
