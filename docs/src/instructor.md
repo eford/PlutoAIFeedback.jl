@@ -109,6 +109,8 @@ exercises["defaults"]["models"] = [
 - **Claude** sends `x-api-key` to `<PAIF_URL>/anthropic/v1/messages`.
 - **An OpenAI-style model** sends the key to `<its URL>/chat/completions`. Azure wants the key in an `api-key` header (`"auth": "api_key"`) and the URL to end in `/openai/v1`.
   Other OpenAI-compatible servers usually want `Authorization: Bearer`, which is the default for `"backend": "openai"`.
+- **A bare `"gpt-..."` name works on such a gateway.** With the default `backend = :anthropic`, a name starting with `gpt-` and no `backend`, `url` or `env_url` of its own uses OpenAI's format, the `api-key` header and `PAIF_OPENAI_URL`,
+  or `<PAIF_URL>/openai/v1` if that is not set. This does not happen when `PAIF_URL` is Anthropic's own API. For any other layout write the entry out as above. You can still add other settings, such as `extra_body`, to a `gpt-` entry.
 - **`"id"` is the model's name on the service.** On Azure it is the *deployment name*, which can differ from the model name.
 - **`env_url` and `env_key` name environment variables; `url` is a literal.** Use `url` only for something that is the same on every machine, such as Ollama.
   Keep remote URLs and all keys in environment variables, because the data file is only obfuscated.

@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.2
+# v1.1.0
 
 #> [frontmatter]
 #> title = "PlutoAIFeedback demo: error explainer"
@@ -20,15 +20,6 @@ macro bind(def, element)
     #! format: on
 end
 
-# ╔═╡ baed16f4-0288-11f2-9ea2-89108f09d6b3
-md"""
-# Error explainer demo
-
-Several cells below fail **on purpose**. Click the button under one to get an explanation of the error: what the message means, where the mistake started, and a hint for fixing it.
-
-Clicking a button sends the failing cell, its error and the cells it depends on to the AI model. Nothing is sent before that. Allow 10 seconds between requests (at most 20 per session; restart the notebook to reset).
-"""
-
 # ╔═╡ baed1780-0288-11f2-a105-0b49794d455b
 begin
 	# TEMPORARY, for development: use the package in the folder above this notebook instead of the registered release.
@@ -40,17 +31,31 @@ begin
 	using PlutoAIFeedback
 end
 
+# ╔═╡ baed16f4-0288-11f2-9ea2-89108f09d6b3
+md"""
+# Error explainer demo
+
+Several cells below fail **on purpose**. Click the button under one to get an explanation of the error: what the message means, where the mistake started, and a hint for fixing it.
+
+Clicking a button sends the failing cell, its error and the cells it depends on to the AI model. Nothing is sent before that. Allow 10 seconds between requests (at most 20 per session; restart the notebook to reset).
+"""
+
 # ╔═╡ baed1794-0288-11f2-baa6-65ee525116c5
 md"""
 ## Setup
 
-No data file, class key or exercises: the settings are written right here. The cell below offers Claude Haiku if `PAIF_API_KEY` and `PAIF_URL` are set, the models of a local Ollama server if one is running, and otherwise a built-in **mock** model whose replies start with "MOCK".
+No data file, class key or exercises: the settings are written right here. The cell below offers Claude Haiku if `PAIF_API_KEY` and `PAIF_URL` are set (and GPT-6 Luna if the URL is a gateway), the models of a local Ollama server if one is running, and otherwise a built-in **mock** model whose replies start with "MOCK".
 """
 
 # ╔═╡ baed1794-0288-11f2-b480-a9cb35318a1e
 models = let found = Any[]
 	have(name) = !isempty(get(ENV, name, ""))
-	have("PAIF_API_KEY") && have("PAIF_URL") && push!(found, "claude-haiku-5-5")
+	if have("PAIF_API_KEY") && have("PAIF_URL")
+		push!(found, "claude-haiku-5-5")
+		# On a gateway that serves Claude under /anthropic and GPT under /openai/v1, the name is enough for GPT models too.
+		# If GPT models are somewhere else, set PAIF_OPENAI_URL.
+		occursin("api.anthropic.com", ENV["PAIF_URL"]) || push!(found, Dict("id" => "gpt-6-luna", "extra_body" => Dict("reasoning_effort" => "none")))
+	end
 	ollama_available() && push!(found, Dict("ollama" => true, "extra_body" => Dict("reasoning_effort" => "none")))
 	if isempty(found)
 		push!(found, Dict("id" => "mock", "label" => "Mock model (no API key and no local model found)", "backend" => "openai", "url" => MockServer.start().url))

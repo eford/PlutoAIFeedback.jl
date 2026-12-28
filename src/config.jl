@@ -341,6 +341,7 @@ Connection settings for one model: the configuration's values, overlaid with any
 model's entry in `defaults.models`: `backend`, `auth`, `token_param`, `anthropic_version`, `timeout`,
 `extra_body`, `env_key`, `env_url`, and `url` (a literal endpoint URL, used instead of the `env_url`
 variable; handy for a local server such as `http://localhost:11434/v1`).
+Names starting with `gpt-` get some of these automatically, see [`gpt_gateway_settings`](@ref).
 """
 struct ModelSettings
     backend::Symbol
@@ -358,10 +359,38 @@ function Base.:(==)(a::ModelSettings, b::ModelSettings)
     return all(getfield(a, f) == getfield(b, f) for f in fieldnames(ModelSettings))
 end
 
+"""
+    gpt_gateway_settings(cfg, model, entry) -> Dict
+
+Settings for a model named `gpt-...` that is listed without saying how to reach it, when the configuration is for Claude: OpenAI's
+format at `PAIF_OPENAI_URL`, or else at `/openai/v1` on the gateway that serves Claude under `/anthropic` (the usual Azure layout),
+with the same key in an `api-key` header. Empty when it does not apply: another name, an entry with its own `backend`, `url` or
+`env_url`, or Anthropic's own API, which serves no such model.
+"""
+function gpt_gateway_settings(cfg::AIFeedbackConfig, model, entry)
+    none = Dict{String,Any}()
+    model isa AbstractString && startswith(lowercase(model), "gpt-") || return none
+    cfg.backend === :anthropic || return none
+    any(k -> haskey(entry, k), ("backend", "url", "env_url")) && return none
+    auth = cfg.auth === :x_api_key ? "api_key" : string(cfg.auth)
+    settings = Dict{String,Any}("backend" => "openai", "auth" => auth)
+    if !isempty(env_value("PAIF_OPENAI_URL"))
+        settings["env_url"] = "PAIF_OPENAI_URL"
+        return settings
+    end
+    url = rstrip(env_value(cfg.env_url), '/')
+    (isempty(url) || occursin(r"^https?://api\.anthropic\.com([:/]|$)"i, url)) &&
+        return none
+    gateway = replace(url, r"(/anthropic)?(/v1)?(/messages)?$" => "")
+    settings["url"] = gateway * "/openai/v1"
+    return settings
+end
+
 function model_settings(cfg::AIFeedbackConfig, model=nothing)
     entry =
         model === nothing ? nothing : findfirst(m -> m["id"] == model, model_entries(cfg))
     e = entry === nothing ? Dict{String,Any}() : model_entries(cfg)[entry]
+    e = merge(gpt_gateway_settings(cfg, model, e), e)
     backend = Symbol(get(e, "backend", cfg.backend))
     auth = if haskey(e, "auth")
         Symbol(e["auth"])

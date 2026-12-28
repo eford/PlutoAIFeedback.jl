@@ -230,13 +230,42 @@ end
     end
 end
 
+@testset "explain: cell labels" begin
+    label = P.cell_label
+    @test label("begin\n\tusing Plots\n\tx = 1\nend") == "using Plots … x = 1"
+    @test label("begin\n\n\tdata = load_spectra(path)\nend") == "data = load_spectra(path)"
+    @test label("let n = 100\n\tsum(1:n)\nend") == "n = 100 … sum(1:n)"
+    @test label("\n  begin\r\n  let\r\n  total = sum(price)\nend\nend") ==
+        "total = sum(price)"
+    @test label("begin\n# Fit the line\nfit = f(x)\nend") == "# Fit the line"
+    @test label("md\"\"\"\n## A heading here\n\"\"\"") == "## A heading here"
+    @test label("beginning = 3 + 4") == "beginning = 3 + 4"              # not the keyword
+    @test label("x = 1") == "x = 1"
+    @test label("begin\nend") == label("") == "(empty cell)"
+    long = label("α = " * "β"^100)
+    @test length(long) == 60 && endswith(long, "…")
+end
+
+@testset "explain: Claude and GPT models behind one gateway" begin
+    with_mock(:anthropic) do srv
+        cfg = AIFeedbackConfig(mktempdir(); models=["claude-haiku-5-5", "gpt-6-luna"])
+        for (t, model) in enumerate(("claude-haiku-5-5", "gpt-6-luna"))
+            v = click([web_cell(1, "x"; error="e"), web_cell(2, "b")], 2; time=t)
+            state = P.ExplainState()
+            r = P.explain_request(cfg, v, :above, model; state)
+            @test occursin(model, P.fetch_explanation(cfg, r; state).text)
+        end
+        @test [r.path for r in srv.requests] == ["/anthropic/v1/messages", "/openai/v1/chat/completions"]
+    end
+end
+
 @testset "explain: display" begin
     show_html(; hint, kw...) =
         sprint(show, MIME"text/html"(), P.ErrorExplanation(; hint=AIHint(; hint...), kw...))
     html = show_html(;
         hint=(; status=:ok, text="See `x`."),
         cell=CELL_ID(1),
-        first_line="a < b",
+        label="a < b",
         moved=true,
         error="no \"x\"",
     )

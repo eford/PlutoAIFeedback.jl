@@ -352,6 +352,21 @@ function explain_user_prompt(
     </notebook_context>"""
 end
 
+"""
+A short name for a cell: its first line that says something. Skips blank lines, `begin`, `let` and a bare opening `md\"\"\"`, because
+many cells start that way. Adds the second line when the first is very short.
+"""
+function cell_label(code::AbstractString; max_chars::Integer=60, short::Integer=12)
+    body = replace(code, r"\A\s*(?:begin|let)\b[ \t;]*" => "")
+    opener = r"^(?:(?:begin|let|end)\b[ \t;]*|md\"{1,3}|html\"{1,3}|\"{1,3}|[()\[\]{},;]+)$"
+    lines = [String(strip(l)) for l in split(body, r"\r?\n")]
+    filter!(l -> !isempty(l) && !occursin(opener, l), lines)
+    isempty(lines) && return "(empty cell)"
+    label = lines[1]
+    length(label) < short && length(lines) > 1 && (label *= " … " * lines[2])
+    return length(label) <= max_chars ? label : rstrip(first(label, max_chars - 1)) * "…"
+end
+
 # --- requests ---------------------------------------------------------------------------------------
 
 """
@@ -362,7 +377,7 @@ What `@explain_error` returns; it displays itself as a box. `hint` is an [`AIHin
 Base.@kwdef struct ErrorExplanation
     hint::AIHint
     cell::String = ""
-    first_line::String = ""
+    label::String = ""
     moved::Bool = false
     error::String = ""
     click::String = ""
@@ -406,7 +421,7 @@ function Base.show(io::IO, ::MIME"text/html", x::ErrorExplanation)
         )
         print(
             io,
-            """<p>Explaining the cell that starts with <a href="#$(html_escape(x.cell))"><code>$(html_escape(x.first_line))</code></a></p>""",
+            """<p>Explaining the cell <a href="#$(html_escape(x.cell))"><code>$(html_escape(x.label))</code></a></p>""",
         )
     end
     print(io, hint_html(x.hint; what="explanation", title="AI explanation"))
@@ -483,11 +498,10 @@ function new_request(cfg, value, cell, model, click, state, now)
         state.calls += 1
         state.last_call = now
     end
-    first_line = trunc_str(first(split(strip(cells[i].code), '\n')), 60)
     result = ErrorExplanation(;
         hint=AIHint(; status=:pending),
         cell=cells[i].id,
-        first_line,
+        label=cell_label(cells[i].code),
         moved=i != asked,
         error=first(split(cells[i].error, "\nStacktrace:")),
         click,
@@ -512,7 +526,7 @@ function explanation_of(r::ExplainRequest, task; state=EXPLAIN_STATE)
     isempty(r.reply_id) && return r.result
     hint = state_of(true, known_reply(state, r), task)
     x = r.result
-    return ErrorExplanation(; hint, x.cell, x.first_line, x.moved, x.error, x.click)
+    return ErrorExplanation(; hint, x.cell, x.label, x.moved, x.error, x.click)
 end
 
 """

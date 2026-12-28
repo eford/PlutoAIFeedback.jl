@@ -61,7 +61,7 @@ A button that explains an error message takes two cells. It needs no exercise in
 @explain_error(paif_cfg, ai_err)
 ```
 
-A notebook that uses only this feature needs no data file or class key. List the models instead (the entries are the same as in `defaults.models`, see the [instructor guide](instructor.md)):
+A notebook that uses only this feature needs no data file or class key. List the models instead (the entries are the same as in `defaults.models`). For models that need more than a name, see "One list, several providers" in the [instructor guide](instructor.md):
 
 ```julia
 paif_cfg = AIFeedbackConfig(@__DIR__; models = ["claude-haiku-5-5"])
