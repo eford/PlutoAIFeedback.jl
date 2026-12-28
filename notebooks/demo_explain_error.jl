@@ -50,13 +50,13 @@ No data file, class key or exercises: the settings are written right here. The c
 # ╔═╡ baed1794-0288-11f2-b480-a9cb35318a1e
 models = let found = Any[]
 	have(name) = !isempty(get(ENV, name, ""))
+	ollama_available() && push!(found, Dict("ollama" => true, "extra_body" => Dict("reasoning_effort" => "none")))
 	if have("PAIF_API_KEY") && have("PAIF_URL")
 		# On a gateway that serves Claude under /anthropic and GPT under /openai/v1, the name is enough for GPT models too.
 		# If GPT models are somewhere else, set PAIF_OPENAI_URL.
-occursin("api.anthropic.com", ENV["PAIF_URL"]) || push!(found, Dict("id" => "gpt-6-luna", "extra_body" => Dict("reasoning_effort" => "none")))
+		occursin("api.anthropic.com", ENV["PAIF_URL"]) || push!(found, Dict("id" => "gpt-6-luna", "extra_body" => Dict("reasoning_effort" => "none")))
 		push!(found, "claude-haiku-5-5")
 	end
-	ollama_available() && push!(found, Dict("ollama" => true, "extra_body" => Dict("reasoning_effort" => "none")))
 	if isempty(found)
 		push!(found, Dict("id" => "mock", "label" => "Mock model (no API key and no local model found)", "backend" => "openai", "url" => MockServer.start().url))
 	end
@@ -86,7 +86,7 @@ readings = split("4.2, 5.1, 3.9", ", ")
 average = sum(readings) / length(readings)
 
 # ╔═╡ baed17d0-0288-11f2-b9d6-81661f19f0e4
-@bind ai_err_1 ai_error_button(paif_cfg; second_opinion = true)     # the second button needs at least two models
+@bind ai_err_1 ai_error_button(paif_cfg)
 
 # ╔═╡ baed17d0-0288-11f2-9d95-63a73492d23e
 @explain_error(paif_cfg, ai_err_1; model = ai_model)
@@ -122,7 +122,7 @@ end
 fit_residuals = residuals(x_values, y_values, 1.8, 0.1)
 
 # ╔═╡ baed17ee-0288-11f2-8825-09b6cdbc618e
-@bind ai_err_2 ai_error_button(paif_cfg)
+@bind ai_err_2 ai_error_button(paif_cfg; second_opinion = true)     # the second button needs at least two models
 
 # ╔═╡ baed17f8-0288-11f2-974e-7de49710731b
 @explain_error(paif_cfg, ai_err_2; model = ai_model)
@@ -216,7 +216,7 @@ ai_error_reset(paif_cfg, ai_more)
 # ╠═baed17e4-0288-11f2-a211-1bc33061d57e
 # ╠═baed17ee-0288-11f2-8a8e-f9bcb7273f60
 # ╠═baed17ee-0288-11f2-8825-09b6cdbc618e
-# ╠═baed17f8-0288-11f2-974e-7de49710731b
+# ╟─baed17f8-0288-11f2-974e-7de49710731b
 # ╟─baed17f8-0288-11f2-b547-2d7348902388
 # ╠═baed1802-0288-11f2-bddf-8bb6d8672ae0
 # ╠═baed1802-0288-11f2-86c8-6b630f2eada7
@@ -231,5 +231,5 @@ ai_error_reset(paif_cfg, ai_more)
 # ╠═baed182a-0288-11f2-bb7b-2dfcce06b16d
 # ╠═baed182a-0288-11f2-a016-e972454aff8d
 # ╟─baed182a-0288-11f2-8c11-5e0c7a9d4b61
-# ╠═baed182a-0288-11f2-9d22-6f1d8bae5c72
+# ╟─baed182a-0288-11f2-9d22-6f1d8bae5c72
 # ╠═baed182a-0288-11f2-ae33-702e9cbf6d83
