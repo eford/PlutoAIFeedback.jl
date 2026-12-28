@@ -83,7 +83,25 @@ Once the student has fixed the cell and run it again, the explanation goes away.
 
 **What is sent.** Nothing until the button is clicked. Then: the failing cell, its error message and stack trace, the code of the cells it depends on, the types and array sizes of the variables it uses, the Julia version and the package list.
 Values of variables are not sent, except where the code or the error message shows them. Text assigned to names such as `class_key` or `API_KEY` is removed, but do not rely on this to protect a secret typed into a notebook.
-Explanations are kept in memory only. There are at least 10 seconds between requests and at most 20 requests per session.
+Explanations are kept in memory only. To show students exactly what a click sends, add a cell with `ai_error_sent(ai_err)` (with the same `cell = ...` as `@explain_error`). It disappears once the error is fixed.
+
+**A second model.** `ai_error_button(paif_cfg; second_opinion = true)` adds an "Ask another model" button when the config lists at least two models. The other model's answer appears below the first one.
+
+**Limits.** There are at least 10 seconds between requests and at most 20 requests per session. A request that fails counts, an answer from memory does not. At the limit, a message says why there is no explanation. To change the limits in a notebook that lists its own models:
+
+```julia
+paif_cfg = AIFeedbackConfig(@__DIR__; models = ["claude-haiku-5-5"], explain_error = Dict("max_calls" => 40, "cooldown" => 5))
+```
+
+With a data file, the instructor sets them there (see the [instructor guide](instructor.md)). Either way, a reset button lets students start a new count without restarting the notebook:
+
+```julia
+@bind ai_more ai_error_reset_button(paif_cfg)
+```
+
+```julia
+ai_error_reset(paif_cfg, ai_more)
+```
 
 ### Accessible controls
 

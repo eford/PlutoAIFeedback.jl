@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 #> [frontmatter]
 #> title = "PlutoAIFeedback demo: error explainer"
@@ -37,7 +37,7 @@ md"""
 
 Several cells below fail **on purpose**. Click the button under one to get an explanation of the error: what the message means, where the mistake started, and a hint for fixing it.
 
-Clicking a button sends the failing cell, its error and the cells it depends on to the AI model. Nothing is sent before that. Allow 10 seconds between requests (at most 20 per session; restart the notebook to reset).
+Clicking a button sends the failing cell, its error and the cells it depends on to the AI model. Nothing is sent before that. Allow 10 seconds between requests, and at most 20 per session (section 6 shows how to get more).
 """
 
 # ╔═╡ baed1794-0288-11f2-baa6-65ee525116c5
@@ -51,10 +51,10 @@ No data file, class key or exercises: the settings are written right here. The c
 models = let found = Any[]
 	have(name) = !isempty(get(ENV, name, ""))
 	if have("PAIF_API_KEY") && have("PAIF_URL")
-		push!(found, "claude-haiku-5-5")
 		# On a gateway that serves Claude under /anthropic and GPT under /openai/v1, the name is enough for GPT models too.
 		# If GPT models are somewhere else, set PAIF_OPENAI_URL.
-		occursin("api.anthropic.com", ENV["PAIF_URL"]) || push!(found, Dict("id" => "gpt-6-luna", "extra_body" => Dict("reasoning_effort" => "none")))
+occursin("api.anthropic.com", ENV["PAIF_URL"]) || push!(found, Dict("id" => "gpt-6-luna", "extra_body" => Dict("reasoning_effort" => "none")))
+		push!(found, "claude-haiku-5-5")
 	end
 	ollama_available() && push!(found, Dict("ollama" => true, "extra_body" => Dict("reasoning_effort" => "none")))
 	if isempty(found)
@@ -86,22 +86,18 @@ readings = split("4.2, 5.1, 3.9", ", ")
 average = sum(readings) / length(readings)
 
 # ╔═╡ baed17d0-0288-11f2-b9d6-81661f19f0e4
-@bind ai_err_1 ai_error_button(paif_cfg)
+@bind ai_err_1 ai_error_button(paif_cfg; second_opinion = true)     # the second button needs at least two models
 
 # ╔═╡ baed17d0-0288-11f2-9d95-63a73492d23e
 @explain_error(paif_cfg, ai_err_1; model = ai_model)
 
 # ╔═╡ baed17d0-0288-11f2-87fa-d9669bc5447d
 md"""
-**What was sent** to the model for the button above (the instructions it also gets are in `PlutoAIFeedback.EXPLAIN_PROMPT`):
+**What the button above sends** to the model, until the error is fixed (the instructions it also gets are in `PlutoAIFeedback.EXPLAIN_PROMPT`):
 """
 
 # ╔═╡ baed17d8-0288-11f2-bba8-c3fb911b4217
-if ai_err_1 === nothing
-	md"*Nothing yet: click the button first.*"
-else
-	Text(PlutoAIFeedback.explain_request(paif_cfg, ai_err_1, :above, ai_model).user)
-end
+ai_error_sent(ai_err_1)
 
 # ╔═╡ baed17d8-0288-11f2-82f2-bd500d114acd
 md"""
@@ -185,6 +181,21 @@ my_code = [1, 2, 3][4]
 # ╔═╡ baed182a-0288-11f2-a016-e972454aff8d
 @explain_error(paif_cfg, ai_err_own; model = ai_model)
 
+# ╔═╡ baed182a-0288-11f2-8c11-5e0c7a9d4b61
+md"""
+## 6. More explanations
+
+After 20 requests in one session, a message says that the limit is reached. This button starts a new count, without restarting the notebook.
+
+To change the limits themselves, write for example `AIFeedbackConfig(@__DIR__; models, explain_error = Dict("max_calls" => 40, "cooldown" => 5))` in the setup.
+"""
+
+# ╔═╡ baed182a-0288-11f2-9d22-6f1d8bae5c72
+@bind ai_more ai_error_reset_button(paif_cfg)
+
+# ╔═╡ baed182a-0288-11f2-ae33-702e9cbf6d83
+ai_error_reset(paif_cfg, ai_more)
+
 # ╔═╡ Cell order:
 # ╟─baed16f4-0288-11f2-9ea2-89108f09d6b3
 # ╠═baed1780-0288-11f2-a105-0b49794d455b
@@ -197,7 +208,7 @@ my_code = [1, 2, 3][4]
 # ╠═baed17bc-0288-11f2-8c83-e7ea2a2b304b
 # ╠═baed17c6-0288-11f2-9ed6-b756c277cf62
 # ╠═baed17d0-0288-11f2-b9d6-81661f19f0e4
-# ╠═baed17d0-0288-11f2-9d95-63a73492d23e
+# ╟─baed17d0-0288-11f2-9d95-63a73492d23e
 # ╟─baed17d0-0288-11f2-87fa-d9669bc5447d
 # ╟─baed17d8-0288-11f2-bba8-c3fb911b4217
 # ╟─baed17d8-0288-11f2-82f2-bd500d114acd
@@ -219,3 +230,6 @@ my_code = [1, 2, 3][4]
 # ╠═baed182a-0288-11f2-84a7-37e50d44ef4d
 # ╠═baed182a-0288-11f2-bb7b-2dfcce06b16d
 # ╠═baed182a-0288-11f2-a016-e972454aff8d
+# ╟─baed182a-0288-11f2-8c11-5e0c7a9d4b61
+# ╠═baed182a-0288-11f2-9d22-6f1d8bae5c72
+# ╠═baed182a-0288-11f2-ae33-702e9cbf6d83

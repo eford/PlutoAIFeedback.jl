@@ -26,6 +26,22 @@ function env_value(name::AbstractString)
     return v
 end
 
+const EXPLAIN_ERROR_FORM = "true, false or an object with max_calls (a whole number, at least 1) and/or cooldown (seconds, at least 0)"
+
+"Whether `x` is a valid `explain_error` setting (in `defaults` or as a keyword)."
+function valid_explain_error(x)
+    x isa Bool && return true
+    x isa AbstractDict && all(k -> k in ("max_calls", "cooldown"), keys(x)) || return false
+    max_calls, cooldown = get(x, "max_calls", 1), get(x, "cooldown", 0)
+    return max_calls isa Integer &&
+           !(max_calls isa Bool) &&
+           max_calls >= 1 &&
+           cooldown isa Real &&
+           !(cooldown isa Bool) &&
+           isfinite(cooldown) &&
+           cooldown >= 0
+end
+
 """
     AIFeedbackConfig(dir; class_key, data_url = "", backend = :anthropic, kwargs...)
 
@@ -37,7 +53,8 @@ the cached copy `data_file` on failure; `check_setup` warns when that happens), 
     AIFeedbackConfig(dir; models = ["claude-haiku-5-5"], kwargs...)
 
 Without a data file: no `class_key`, no exercises, only the listed models (the same entries as `defaults.models` in the data
-file). For notebooks that use [`@explain_error`](@ref) but no hints.
+file). For notebooks that use [`@explain_error`](@ref) but no hints. Here `explain_error = Dict("max_calls" => 40, "cooldown" => 5)`
+changes the explainer's limits (requests per session, and seconds between them; the defaults are 20 and 10).
 
     AIFeedbackConfig(dir, data::AbstractDict; kwargs...)
 
@@ -90,6 +107,7 @@ function AIFeedbackConfig(
     dir::AbstractString;
     class_key::Union{Nothing,AbstractString}=nothing,
     models::Union{Nothing,AbstractVector}=nothing,
+    explain_error::Union{Nothing,Bool,AbstractDict}=nothing,
     data_url::AbstractString="",
     data_file::AbstractString=joinpath(dir, "ai_feedback_data.bin"),
     kwargs...,
@@ -101,13 +119,22 @@ function AIFeedbackConfig(
     )
     if models !== nothing
         isempty(models) && throw(ArgumentError("`models` must list at least one model"))
+        explain_error = something(explain_error, true)
+        valid_explain_error(explain_error) ||
+            throw(ArgumentError("`explain_error` must be $EXPLAIN_ERROR_FORM"))
         data = Dict{String,Any}(
             "version" => "1",
-            "defaults" => Dict{String,Any}("models" => models),
+            "defaults" =>
+                Dict{String,Any}("models" => models, "explain_error" => explain_error),
             "exercises" => Dict{String,Any}(),
         )
         return AIFeedbackConfig(dir, data; kwargs...)
     end
+    explain_error === nothing || throw(
+        ArgumentError(
+            "`explain_error` goes with `models`; with a data file, set it in the file's `defaults`",
+        ),
+    )
     data, err, warning = load_data(data_url, data_file, class_key)
     return make_config(
         dir;

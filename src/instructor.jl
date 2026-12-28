@@ -105,8 +105,8 @@ function validate_exercises(data::AbstractDict)
             problems,
             "$where_: feedback must be true/false or an object with boolean rating, comment, share_answer and a text label",
         )
-    get(data["defaults"], "explain_error", true) isa Bool ||
-        push!(problems, "defaults.explain_error must be true or false")
+    valid_explain_error(get(data["defaults"], "explain_error", true)) ||
+        push!(problems, "defaults.explain_error must be $EXPLAIN_ERROR_FORM")
     if haskey(data["defaults"], "grading_model")
         gm = data["defaults"]["grading_model"]
         gm isa AbstractString && !isempty(gm) ||

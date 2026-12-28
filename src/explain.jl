@@ -3,32 +3,52 @@
 # Julia process. Julia then picks the cell to explain and sends the model only that cell and the cells it depends on.
 
 const EXPLAIN_MAX_TOKENS = 1500
-const EXPLAIN_MAX_CALLS = 20            # model calls per session
-const EXPLAIN_COOLDOWN = 10.0           # seconds between model calls
+const EXPLAIN_MAX_CALLS = 20            # default for "max_calls": model calls per session
+const EXPLAIN_COOLDOWN = 10.0           # default for "cooldown": seconds between model calls
 const EXPLAIN_CODE_CHARS = 6000         # the failing cell
 const EXPLAIN_ERROR_CHARS = 6000        # message and stack trace; the end is cut, because the first frames matter most
 const EXPLAIN_CONTEXT_CHARS = 12_000    # the cells it depends on (about 3000 tokens, the size Pluto's own AI prompt aims for)
 
-"Whether the instructor allows the error explainer: on unless the data file has `\"defaults\": {\"explain_error\": false}`."
-function explain_enabled(cfg::AIFeedbackConfig)
-    return cfg.data === nothing ||
-           get(cfg.data["defaults"], "explain_error", true) !== false
+"""
+`explain_error` in the data file's `defaults` (or the keyword of `AIFeedbackConfig`): `false` switches the explainer off, and
+`{"max_calls": 40, "cooldown": 5}` changes the limits.
+"""
+function explain_settings(cfg::AIFeedbackConfig)
+    s = cfg.data === nothing ? true : get(cfg.data["defaults"], "explain_error", true)
+    limits = s isa AbstractDict ? s : Dict{String,Any}()
+    return (;
+        enabled=s !== false,
+        max_calls=get(limits, "max_calls", EXPLAIN_MAX_CALLS),
+        cooldown=get(limits, "cooldown", EXPLAIN_COOLDOWN),
+    )
 end
+explain_enabled(cfg::AIFeedbackConfig) = explain_settings(cfg).enabled
 
 # --- the button -------------------------------------------------------------------------------------
 
 struct AIErrorButton
     label::String
+    second_label::String    # empty: no second button
 end
 
 """
-    ai_error_button(paif_cfg; label = "Explain my error")
+    ai_error_button(paif_cfg; label = "Explain my error", second_opinion = false, second_label = "Ask another model")
 
 The button for [`@explain_error`](@ref): `@bind ai_err ai_error_button(paif_cfg)`. Nothing is sent to a model until it is
 clicked. Shows nothing when the instructor has switched the explainer off (`"explain_error": false` in `defaults`).
+
+With `second_opinion = true` and at least two models in the list, a second button asks the next model in the list about the
+same error. Its answer appears below the first one. With a single model the second button is left out.
 """
-function ai_error_button(cfg::AIFeedbackConfig; label="Explain my error")
-    return explain_enabled(cfg) ? AIErrorButton(String(label)) : Base.Docs.HTML("")
+function ai_error_button(
+    cfg::AIFeedbackConfig;
+    label="Explain my error",
+    second_opinion::Bool=false,
+    second_label="Ask another model",
+)
+    explain_enabled(cfg) || return Base.Docs.HTML("")
+    has_second = second_opinion && length(model_options(cfg)) > 1
+    return AIErrorButton(String(label), has_second ? String(second_label) : "")
 end
 Base.get(::AIErrorButton) = nothing
 
@@ -37,9 +57,14 @@ Base.get(::AIErrorButton) = nothing
 # "Working…" appears at once, because the first click takes a few seconds while Julia compiles. It goes away when the result of
 # this click (marked with `data-click`) is on the page, or after a minute if no `@explain_error` cell uses the button.
 function Base.show(io::IO, ::MIME"text/html", w::AIErrorButton)
+    second = if isempty(w.second_label)
+        ""
+    else
+        """ <button type="button" style="cursor:pointer;min-height:2.4em">$(html_escape(w.second_label))</button>"""
+    end
     return print(
         io,
-        """<span class="paif-button"><button type="button" style="cursor:pointer;min-height:2.4em">$(html_escape(w.label))</button> <span role="status" class="paif-working"></span><script>
+        """<span class="paif-button"><button type="button" style="cursor:pointer;min-height:2.4em">$(html_escape(w.label))</button>$second <span role="status" class="paif-working"></span><script>
   const root = currentScript.parentElement
   root.value = null
   const describe = (cell, nb) => {
@@ -70,7 +95,8 @@ function Base.show(io::IO, ::MIME"text/html", w::AIErrorButton)
     stop = done
   }
   invalidation.then(() => stop())
-  root.querySelector("button").addEventListener("click", () => {
+  let other = 0    // which other model: 1 is the next in the list after the chosen one
+  const ask = () => {
     const nb = window.editor_state?.notebook
     const time = String(Date.now())
     const button = root.closest("pluto-cell")?.id ?? ""
@@ -78,10 +104,14 @@ function Base.show(io::IO, ::MIME"text/html", w::AIErrorButton)
     root.value = {
       time,
       button,
+      other,
       cells: Array.from(document.querySelectorAll("pluto-cell"), c => describe(c, nb)),
     }
     root.dispatchEvent(new CustomEvent("input"))
-  })
+  }
+  const [main, second] = root.querySelectorAll("button")
+  main.addEventListener("click", () => { other = 0; ask() })
+  second?.addEventListener("click", () => { other += 1; ask() })
 </script></span>""",
     )
 end
@@ -381,6 +411,8 @@ Base.@kwdef struct ErrorExplanation
     moved::Bool = false
     error::String = ""
     click::String = ""
+    other::Bool = false                         # asked with the second button
+    earlier::Union{Nothing,AIHint} = nothing    # then: what the first model said about the same error
 end
 
 # Once the explained cell runs without an error, or fails with another one, the explanation no longer applies. This cell does not
@@ -399,7 +431,7 @@ const EXPLANATION_SCRIPT = raw"""<script>
       : now != null && message(now) !== message(root.dataset.error) ? "That cell now has a different error. Click the button again to explain it."
       : ""
     content.hidden = text !== ""
-    if (note.textContent !== text) note.textContent = text
+    if (note != null && note.textContent !== text) note.textContent = text
   }
   if (cell != null) {
     let timer = null
@@ -424,9 +456,14 @@ function Base.show(io::IO, ::MIME"text/html", x::ErrorExplanation)
             """<p>Explaining the cell <a href="#$(html_escape(x.cell))"><code>$(html_escape(x.label))</code></a></p>""",
         )
     end
-    print(io, hint_html(x.hint; what="explanation", title="AI explanation"))
+    title = "AI explanation"
+    x.earlier === nothing || print(io, hint_html(x.earlier; what="explanation", title))
+    x.other && (title = "Explanation by another model ($(x.hint.model))")
+    print(io, hint_html(x.hint; what="explanation", title))
     print(io, """</div><p class="paif-outdated"></p>""")
-    x.hint.status === :ok && !isempty(x.cell) && print(io, EXPLANATION_SCRIPT)
+    (x.hint.status === :ok || x.earlier !== nothing) &&
+        !isempty(x.cell) &&
+        print(io, EXPLANATION_SCRIPT)
     return print(io, "</div>")
 end
 function Base.show(io::IO, x::ErrorExplanation)
@@ -452,12 +489,18 @@ mutable struct ExplainState
     const lock::ReentrantLock
     const clicks::Dict{String,ExplainRequest}
     const replies::Dict{String,AIHint}
+    const resets::Set{String}
     calls::Int
     last_call::Float64
 end
 function ExplainState()
     return ExplainState(
-        ReentrantLock(), Dict{String,ExplainRequest}(), Dict{String,AIHint}(), 0, -Inf
+        ReentrantLock(),
+        Dict{String,ExplainRequest}(),
+        Dict{String,AIHint}(),
+        Set{String}(),
+        0,
+        -Inf,
     )
 end
 const EXPLAIN_STATE = ExplainState()
@@ -484,30 +527,52 @@ function new_request(cfg, value, cell, model, click, state, now)
     asked isa Integer || return ExplainRequest(asked, click)
     i = error_origin(cells, asked)
     user = explain_user_prompt(cells, i)
-    model_ = resolve_model(cfg, "", model)
-    reply_id = bytes2hex(sha256(join((model_, EXPLAIN_PROMPT, user), '\0')))
+    primary = resolve_model(cfg, "", model)
+    n = get(value, "other", 0)
+    second = n isa Integer && n > 0 ? alternate_model(cfg, "", primary, n) : nothing
+    model_ = something(second, primary)
+    reply_id = explain_reply_id(model_, user)
+    # Stays on the page above the second model's answer.
+    earlier = if second === nothing
+        nothing
+    else
+        get(state.replies, explain_reply_id(primary, user), nothing)
+    end
+    explanation(hint) = ErrorExplanation(;
+        hint,
+        cell=cells[i].id,
+        label=cell_label(cells[i].code),
+        moved=i != asked,
+        error=error_message(cells[i]),
+        click,
+        other=second !== nothing,
+        earlier,
+    )
+    function not_sent(message)
+        earlier === nothing && return ExplainRequest(message, click)
+        return ExplainRequest(explanation(AIHint(; message)), click, "", "", "")
+    end
     if !haskey(state.replies, reply_id)
-        state.calls >= EXPLAIN_MAX_CALLS && return ExplainRequest(
-            "You have used all $EXPLAIN_MAX_CALLS error explanations for this session.",
-            click,
+        limits = explain_settings(cfg)
+        state.calls >= limits.max_calls && return not_sent(
+            "Nothing was sent to the AI model, because you have used all $(limits.max_calls) requests for error explanations in this session. To allow more, use the reset button if this notebook has one, or restart the notebook.",
         )
-        remaining = state.last_call + EXPLAIN_COOLDOWN - now
-        remaining > 0 && return ExplainRequest(
-            "Please wait $(ceil(Int, remaining)) s, then click the button again.", click
+        remaining = state.last_call + limits.cooldown - now
+        remaining > 0 && return not_sent(
+            "Please wait $(ceil(Int, remaining)) s, then click the button again."
         )
         state.calls += 1
         state.last_call = now
     end
-    result = ErrorExplanation(;
-        hint=AIHint(; status=:pending),
-        cell=cells[i].id,
-        label=cell_label(cells[i].code),
-        moved=i != asked,
-        error=first(split(cells[i].error, "\nStacktrace:")),
-        click,
+    return ExplainRequest(
+        explanation(AIHint(; status=:pending)), click, reply_id, user, model_
     )
-    return ExplainRequest(result, click, reply_id, user, model_)
 end
+
+function explain_reply_id(model, user)
+    return bytes2hex(sha256(join((model, EXPLAIN_PROMPT, user), '\0')))
+end
+error_message(c::ReportCell) = String(first(split(c.error, "\nStacktrace:")))
 
 known_reply(state, r) = lock(() -> get(state.replies, r.reply_id, nothing), state.lock)
 
@@ -526,7 +591,9 @@ function explanation_of(r::ExplainRequest, task; state=EXPLAIN_STATE)
     isempty(r.reply_id) && return r.result
     hint = state_of(true, known_reply(state, r), task)
     x = r.result
-    return ErrorExplanation(; hint, x.cell, x.label, x.moved, x.error, x.click)
+    return ErrorExplanation(;
+        hint, x.cell, x.label, x.moved, x.error, x.click, x.other, x.earlier
+    )
 end
 
 """
@@ -553,7 +620,8 @@ When that cell failed because of an error in a cell it depends on, the earlier e
 A click sends the model the failing cell, its error, the code of the cells it depends on, the types (and array sizes) of the
 variables it uses, the Julia version and the package list. Values of variables are not sent, except where the code or the
 error message shows them. Text assigned to names like `class_key` or `API_KEY` is removed. Nothing is written to disk.
-There is a short wait between requests and a limit per session.
+There is a short wait between requests and a limit per session. Both can be changed with `explain_error` in `defaults` or in
+[`AIFeedbackConfig`](@ref), and [`ai_error_reset_button`](@ref) lets the student start a new count.
 """
 macro explain_error(args...)
     pos, kws = split_macro_args(args)
@@ -577,4 +645,98 @@ macro explain_error(args...)
             $explanation_of(request, task)
         end
     end
+end
+
+# --- showing what is sent ---------------------------------------------------------------------------
+
+struct SentText
+    text::String
+    cell::String
+    error::String
+end
+
+"""
+    ai_error_sent(ai_err; cell = :above)
+
+The text that a click on the button bound to `ai_err` sends to the model, for a cell that shows students what leaves their
+computer. Use the same `cell` as in [`@explain_error`](@ref). Disappears once the error is fixed. This only displays: it makes
+no request and does not count towards the limit.
+"""
+function ai_error_sent(value; cell=:above)
+    value isa AbstractDict ||
+        return SentText("Nothing yet: click the button first.", "", "")
+    cells = report_cells(value)
+    asked = find_target(cells, string_field(value, "button"), cell)
+    asked isa Integer || return SentText(asked, "", "")
+    c = cells[error_origin(cells, asked)]
+    return SentText(
+        explain_user_prompt(cells, error_origin(cells, asked)), c.id, error_message(c)
+    )
+end
+
+Base.show(io::IO, x::SentText) = print(io, x.text)
+function Base.show(io::IO, ::MIME"text/html", x::SentText)
+    isempty(x.cell) && return print(io, "<p><em>$(html_escape(x.text))</em></p>")
+    return print(
+        io,
+        """<div data-cell="$(html_escape(x.cell))" data-error="$(html_escape(x.error))"><div class="paif-explained"><pre style="white-space:pre-wrap">$(html_escape(x.text))</pre></div>""",
+        EXPLANATION_SCRIPT,
+        "</div>",
+    )
+end
+
+# --- starting a new count ---------------------------------------------------------------------------
+
+struct AIErrorResetButton
+    label::String
+end
+
+"""
+    ai_error_reset_button(paif_cfg; label = "Allow more explanations")
+
+A button that sets the number of explanations used in this session back to zero. Use two cells:
+
+    @bind ai_more ai_error_reset_button(paif_cfg)
+
+    ai_error_reset(paif_cfg, ai_more)
+"""
+function ai_error_reset_button(cfg::AIFeedbackConfig; label="Allow more explanations")
+    return explain_enabled(cfg) ? AIErrorResetButton(String(label)) : Base.Docs.HTML("")
+end
+Base.get(::AIErrorResetButton) = nothing
+
+# The value is the time of the click, not a count: a count would start again when the page is reloaded.
+function Base.show(io::IO, ::MIME"text/html", w::AIErrorResetButton)
+    return print(
+        io,
+        """<span class="paif-button"><button type="button" style="cursor:pointer;min-height:2.4em">$(html_escape(w.label))</button><script>
+  const root = currentScript.parentElement
+  root.value = null
+  root.querySelector("button").addEventListener("click", () => {
+    root.value = String(Date.now())
+    root.dispatchEvent(new CustomEvent("input"))
+  })
+</script></span>""",
+    )
+end
+
+"""
+    ai_error_reset(paif_cfg, ai_more)
+
+Start a new count of error explanations when the button bound to `ai_more` is clicked (see [`ai_error_reset_button`](@ref)).
+The wait between requests stays. A click counts once, however often the cell runs.
+"""
+function ai_error_reset(cfg::AIFeedbackConfig, clicked; state=EXPLAIN_STATE)
+    limits = explain_settings(cfg)
+    (limits.enabled && clicked isa AbstractString && !collecting()) ||
+        return Base.Docs.HTML("")
+    lock(state.lock) do
+        clicked in state.resets && return nothing
+        push!(state.resets, clicked)
+        state.calls = 0
+        return nothing
+    end
+    return Base.Docs.HTML(
+        """<p role="status">New count started: up to $(limits.max_calls) more requests for error explanations. Click the explain button again.</p>""",
+    )
 end

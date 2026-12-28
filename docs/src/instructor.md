@@ -225,6 +225,9 @@ Tell students what the export contains. Because the exported text is easy to edi
 `ai_error_button` and `@explain_error` (see the [student guide](student.md)) work with any data file, including older ones: putting the button in a notebook is what switches them on.
 To switch them off for a whole class without editing notebooks, set `"defaults": {"explain_error": false}` in `exercises.json`, bump `version` and rebuild. The button then disappears.
 
+To change the limits (20 requests per session, 10 seconds apart), use an object instead: `"explain_error": {"max_calls": 40, "cooldown": 5}`. Leave out the one you do not want to change.
+The limits prevent accidental overuse, they are not a budget: students can restart the notebook, or click `ai_error_reset_button` if you put one in. The limits do not apply to `@ai_hint`.
+
 Explanations use the default model unless the notebook passes `model = ai_model`. They describe the fix in words and are told not to write corrected code, but a model may not always follow that. Try the button on a few typical mistakes with the model you plan to use.
 
 ## The hint cache
