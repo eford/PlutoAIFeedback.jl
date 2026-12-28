@@ -37,7 +37,7 @@ student answer text to the model provider you configure (see the privacy note ab
 Full documentation: <https://eford.github.io/PlutoAIFeedback.jl/dev/>
 (or build it locally with `julia --project=docs docs/make.jl`; the sources are in [`docs/src`](docs/src)).
 
-- [Student guide](docs/src/student.md): what a notebook looks like, widgets, using the result, code hints.
+- [Student guide](docs/src/student.md): what a notebook looks like, widgets, using the result, code hints, explaining Julia errors.
 - [Instructor guide](docs/src/instructor.md): `exercises.json`, rubrics, models, configuration, local models, collecting student feedback, the hint cache.
 - [Grading assistant](docs/src/grading.md): `paif-grade` for a folder of student clones, including the advisory, unsandboxed run mode.
 - [API reference](docs/src/api.md), [troubleshooting and development](docs/src/development.md).

@@ -112,7 +112,7 @@ end
 function neutralize(s::AbstractString)
     return replace(
         String(s),
-        r"<\s*(/?)\s*(student_answer|student_code|run_report|hint_seen)[^>]*>"i =>
+        r"<\s*(/?)\s*(student_answer|student_code|run_report|hint_seen|error_report|notebook_context)[^>]*>"i =>
             s"[\1\2]",
     )
 end

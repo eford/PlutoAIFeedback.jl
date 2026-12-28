@@ -34,6 +34,11 @@ the notebook's folder (pass `@__DIR__` from the notebook, never from inside the 
 Loads the encrypted data file on construction: downloads `data_url` if non-empty (falling back to
 the cached copy `data_file` on failure; `check_setup` warns when that happens), then decrypts it with `class_key`.
 
+    AIFeedbackConfig(dir; models = ["claude-haiku-5-5"], kwargs...)
+
+Without a data file: no `class_key`, no exercises, only the listed models (the same entries as `defaults.models` in the data
+file). For notebooks that use [`@explain_error`](@ref) but no hints.
+
     AIFeedbackConfig(dir, data::AbstractDict; kwargs...)
 
 The same with the already parsed (decrypted) data, for instructor tools that read `exercises.json` directly; no `class_key`,
@@ -83,11 +88,26 @@ end
 
 function AIFeedbackConfig(
     dir::AbstractString;
-    class_key::AbstractString,
+    class_key::Union{Nothing,AbstractString}=nothing,
+    models::Union{Nothing,AbstractVector}=nothing,
     data_url::AbstractString="",
     data_file::AbstractString=joinpath(dir, "ai_feedback_data.bin"),
     kwargs...,
 )
+    (class_key === nothing) == (models === nothing) && throw(
+        ArgumentError(
+            "AIFeedbackConfig needs either `class_key` (a data file with exercises) or `models` (no exercises), not both",
+        ),
+    )
+    if models !== nothing
+        isempty(models) && throw(ArgumentError("`models` must list at least one model"))
+        data = Dict{String,Any}(
+            "version" => "1",
+            "defaults" => Dict{String,Any}("models" => models),
+            "exercises" => Dict{String,Any}(),
+        )
+        return AIFeedbackConfig(dir, data; kwargs...)
+    end
     data, err, warning = load_data(data_url, data_file, class_key)
     return make_config(
         dir;

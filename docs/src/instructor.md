@@ -218,6 +218,13 @@ ai_ratings_summary("submissions/"; latest = true)           # count each student
 Each summary row has the grouping fields plus `n` (rated), `up`, `down`, `up_rate` and the `comments`. Treat the rows with shared answers as student work: store them as carefully as any other submission.
 Tell students what the export contains. Because the exported text is easy to edit, treat it as indicative, not as an audit trail.
 
+## The error explainer
+
+`ai_error_button` and `@explain_error` (see the [student guide](student.md)) work with any data file, including older ones: putting the button in a notebook is what switches them on.
+To switch them off for a whole class without editing notebooks, set `"defaults": {"explain_error": false}` in `exercises.json`, bump `version` and rebuild. The button then disappears.
+
+Explanations use the default model unless the notebook passes `model = ai_model`. They describe the fix in words and are told not to write corrected code, but a model may not always follow that. Try the button on a few typical mistakes with the model you plan to use.
+
 ## The hint cache
 
 Hints are cached in `ai_feedback_cache.jsonl` next to the notebook, shared by every notebook in that folder. It is JSON Lines: a header line `{"format":2}`, then one line per hint

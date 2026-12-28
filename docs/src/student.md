@@ -49,6 +49,42 @@ fb_1 = @ai_hint(paif_cfg, "mycourse-lab1-q1", response_1, ai_feedback_on | ai_1;
 
 See `notebooks/demo_student.jl`.
 
+### Explaining a Julia error
+
+A button that explains an error message takes two cells. It needs no exercise in the data file:
+
+```julia
+@bind ai_err ai_error_button(paif_cfg)
+```
+
+```julia
+@explain_error(paif_cfg, ai_err)
+```
+
+A notebook that uses only this feature needs no data file or class key. List the models instead (the entries are the same as in `defaults.models`, see the [instructor guide](instructor.md)):
+
+```julia
+paif_cfg = AIFeedbackConfig(@__DIR__; models = ["claude-haiku-5-5"])
+```
+
+When the student clicks the button, the AI explains what the message means, where the mistake started and how to spot it next time. It hints at the fix but does not write the corrected code.
+If the cell failed only because an earlier cell failed, the earlier error is explained.
+Once the student has fixed the cell and run it again, the explanation goes away. If the cell now fails with a different error, a note says to click the button again.
+
+| `cell = ...` | Which error is explained |
+|---|---|
+| `:above` (default) | the nearest cell above the button that has an error; use one button per exercise |
+| `:notebook` | the first cell in the notebook that has an error; one button is enough |
+| `-1`, `-2`, ... | the cell that many places above the button |
+| `:my_function` | the cell that defines this variable or function |
+| `"<cell id>"` | the cell with this id |
+
+`model = ai_model` uses the student's choice in the model picker. Use a different bind name (`ai_err_1`, `ai_err_2`, ...) for each button.
+
+**What is sent.** Nothing until the button is clicked. Then: the failing cell, its error message and stack trace, the code of the cells it depends on, the types and array sizes of the variables it uses, the Julia version and the package list.
+Values of variables are not sent, except where the code or the error message shows them. Text assigned to names such as `class_key` or `API_KEY` is removed, but do not rely on this to protect a secret typed into a notebook.
+Explanations are kept in memory only. There are at least 10 seconds between requests and at most 20 requests per session.
+
 ### Accessible controls
 
 `ai_checkbox(label; default)`, `ai_model_picker(paif_cfg)`, `ai_button(label)` and `ai_second_opinion_button(paif_cfg)` are small widgets for `@bind` with real `<label>`s, so screen readers announce each control with its name

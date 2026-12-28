@@ -273,6 +273,7 @@ end
 end
 
 include("features.jl")
+include("explain.jl")
 include("grading.jl")
 include("review_fixes.jl")
 include("live.jl")
