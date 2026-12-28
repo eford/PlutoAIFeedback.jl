@@ -26,6 +26,22 @@ function env_value(name::AbstractString)
     return v
 end
 
+const EXPLAIN_ERROR_FORM = "true, false or an object with max_calls (a whole number, at least 1) and/or cooldown (seconds, at least 0)"
+
+"Whether `x` is a valid `explain_error` setting (in `defaults` or as a keyword)."
+function valid_explain_error(x)
+    x isa Bool && return true
+    x isa AbstractDict && all(k -> k in ("max_calls", "cooldown"), keys(x)) || return false
+    max_calls, cooldown = get(x, "max_calls", 1), get(x, "cooldown", 0)
+    return max_calls isa Integer &&
+           !(max_calls isa Bool) &&
+           max_calls >= 1 &&
+           cooldown isa Real &&
+           !(cooldown isa Bool) &&
+           isfinite(cooldown) &&
+           cooldown >= 0
+end
+
 """
     AIFeedbackConfig(dir; class_key, data_url = "", backend = :anthropic, kwargs...)
 
@@ -33,6 +49,12 @@ Everything a notebook needs to give hints. Build one in the notebook's setup cel
 the notebook's folder (pass `@__DIR__` from the notebook, never from inside the package).
 Loads the encrypted data file on construction: downloads `data_url` if non-empty (falling back to
 the cached copy `data_file` on failure; `check_setup` warns when that happens), then decrypts it with `class_key`.
+
+    AIFeedbackConfig(dir; models = ["claude-haiku-5-5"], kwargs...)
+
+Without a data file: no `class_key`, no exercises, only the listed models (the same entries as `defaults.models` in the data
+file). For notebooks that use [`@explain_error`](@ref) but no hints. Here `explain_error = Dict("max_calls" => 40, "cooldown" => 5)`
+changes the explainer's limits (requests per session, and seconds between them; the defaults are 20 and 10).
 
     AIFeedbackConfig(dir, data::AbstractDict; kwargs...)
 
@@ -83,11 +105,36 @@ end
 
 function AIFeedbackConfig(
     dir::AbstractString;
-    class_key::AbstractString,
+    class_key::Union{Nothing,AbstractString}=nothing,
+    models::Union{Nothing,AbstractVector}=nothing,
+    explain_error::Union{Nothing,Bool,AbstractDict}=nothing,
     data_url::AbstractString="",
     data_file::AbstractString=joinpath(dir, "ai_feedback_data.bin"),
     kwargs...,
 )
+    (class_key === nothing) == (models === nothing) && throw(
+        ArgumentError(
+            "AIFeedbackConfig needs either `class_key` (a data file with exercises) or `models` (no exercises), not both",
+        ),
+    )
+    if models !== nothing
+        isempty(models) && throw(ArgumentError("`models` must list at least one model"))
+        explain_error = something(explain_error, true)
+        valid_explain_error(explain_error) ||
+            throw(ArgumentError("`explain_error` must be $EXPLAIN_ERROR_FORM"))
+        data = Dict{String,Any}(
+            "version" => "1",
+            "defaults" =>
+                Dict{String,Any}("models" => models, "explain_error" => explain_error),
+            "exercises" => Dict{String,Any}(),
+        )
+        return AIFeedbackConfig(dir, data; kwargs...)
+    end
+    explain_error === nothing || throw(
+        ArgumentError(
+            "`explain_error` goes with `models`; with a data file, set it in the file's `defaults`",
+        ),
+    )
     data, err, warning = load_data(data_url, data_file, class_key)
     return make_config(
         dir;
@@ -321,6 +368,7 @@ Connection settings for one model: the configuration's values, overlaid with any
 model's entry in `defaults.models`: `backend`, `auth`, `token_param`, `anthropic_version`, `timeout`,
 `extra_body`, `env_key`, `env_url`, and `url` (a literal endpoint URL, used instead of the `env_url`
 variable; handy for a local server such as `http://localhost:11434/v1`).
+Names starting with `gpt-` get some of these automatically, see [`gpt_gateway_settings`](@ref).
 """
 struct ModelSettings
     backend::Symbol
@@ -338,10 +386,38 @@ function Base.:(==)(a::ModelSettings, b::ModelSettings)
     return all(getfield(a, f) == getfield(b, f) for f in fieldnames(ModelSettings))
 end
 
+"""
+    gpt_gateway_settings(cfg, model, entry) -> Dict
+
+Settings for a model named `gpt-...` that is listed without saying how to reach it, when the configuration is for Claude: OpenAI's
+format at `PAIF_OPENAI_URL`, or else at `/openai/v1` on the gateway that serves Claude under `/anthropic` (the usual Azure layout),
+with the same key in an `api-key` header. Empty when it does not apply: another name, an entry with its own `backend`, `url` or
+`env_url`, or Anthropic's own API, which serves no such model.
+"""
+function gpt_gateway_settings(cfg::AIFeedbackConfig, model, entry)
+    none = Dict{String,Any}()
+    model isa AbstractString && startswith(lowercase(model), "gpt-") || return none
+    cfg.backend === :anthropic || return none
+    any(k -> haskey(entry, k), ("backend", "url", "env_url")) && return none
+    auth = cfg.auth === :x_api_key ? "api_key" : string(cfg.auth)
+    settings = Dict{String,Any}("backend" => "openai", "auth" => auth)
+    if !isempty(env_value("PAIF_OPENAI_URL"))
+        settings["env_url"] = "PAIF_OPENAI_URL"
+        return settings
+    end
+    url = rstrip(env_value(cfg.env_url), '/')
+    (isempty(url) || occursin(r"^https?://api\.anthropic\.com([:/]|$)"i, url)) &&
+        return none
+    gateway = replace(url, r"(/anthropic)?(/v1)?(/messages)?$" => "")
+    settings["url"] = gateway * "/openai/v1"
+    return settings
+end
+
 function model_settings(cfg::AIFeedbackConfig, model=nothing)
     entry =
         model === nothing ? nothing : findfirst(m -> m["id"] == model, model_entries(cfg))
     e = entry === nothing ? Dict{String,Any}() : model_entries(cfg)[entry]
+    e = merge(gpt_gateway_settings(cfg, model, e), e)
     backend = Symbol(get(e, "backend", cfg.backend))
     auth = if haskey(e, "auth")
         Symbol(e["auth"])

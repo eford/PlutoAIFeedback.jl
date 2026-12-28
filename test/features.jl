@@ -1009,3 +1009,38 @@ end
         startswith(html(AIHint(; status=:pending)), "<div role=\"status\"")
     @test html(AIHint()) == "<div role=\"status\" class=\"paif-result\"></div>"
 end
+
+@testset "gpt- models on a gateway need only their name" begin
+    make(entry; kw...) =
+        AIFeedbackConfig(mktempdir(); models=["claude-haiku-5-5", entry], kw...)
+    settings(entry, url; openai_url=nothing, kw...) =
+        withenv("PAIF_URL" => url, "PAIF_OPENAI_URL" => openai_url) do
+            P.model_settings(make(entry; kw...), "gpt-6-luna")
+        end
+    gw = "https://gw.example.edu"
+    for url in (gw, gw * "/", gw * "/anthropic", gw * "/anthropic/v1/messages")
+        s = settings("gpt-6-luna", url)
+        @test (s.backend, s.auth, s.url) == (:openai, :api_key, gw * "/openai/v1")
+    end
+    # PAIF_OPENAI_URL says where, whatever PAIF_URL is
+    s = settings("gpt-6-luna", "https://api.anthropic.com"; openai_url="https://other/v1")
+    @test s.backend === :openai && s.env_url == "PAIF_OPENAI_URL" && isempty(s.url)
+    # other settings of the entry are kept, and explicit connection settings always win
+    s = settings(
+        Dict("id" => "gpt-6-luna", "extra_body" => Dict("a" => 1), "auth" => "bearer"), gw
+    )
+    @test s.backend === :openai && s.auth === :bearer && s.extra_body == Dict("a" => 1)
+    @test settings(Dict("id" => "gpt-6-luna", "backend" => "anthropic"), gw).backend ===
+        :anthropic
+    @test settings(Dict("id" => "gpt-6-luna", "backend" => "openai"), gw).url == ""
+    @test settings("gpt-6-luna", gw; auth=:bearer).auth === :bearer
+    @test settings("gpt-6-luna", gw; backend=:openai).url == ""
+    # Anthropic's own API, a missing URL and other models are left alone
+    @test settings("gpt-6-luna", "https://api.anthropic.com").backend === :anthropic
+    @test settings("gpt-6-luna", nothing).backend === :anthropic
+    withenv("PAIF_URL" => gw, "PAIF_OPENAI_URL" => nothing) do
+        @test P.model_settings(make("gpt-6-luna"), "claude-haiku-5-5").backend ===
+            :anthropic
+        @test P.model_settings(make("gpt-6-luna")).backend === :anthropic
+    end
+end

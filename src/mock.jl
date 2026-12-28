@@ -218,6 +218,8 @@ function start(;
         end
         text = if occursin("helping an instructor grade", sys)
             JSON.json(evidence_verdicts(sys, answer))
+        elseif occursin("<error_report>", user)
+            "MOCK EXPLANATION ($(body["model"])): check the **types**."
         elseif occursin("reviewing a hint", sys)
             "MOCK CRITIQUE: the hint was fine."
         elseif occursin("You are evaluating a student's submission", sys)

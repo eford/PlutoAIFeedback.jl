@@ -43,7 +43,14 @@ const TOP_LEVEL_KEYS = (
     "version", "defaults", "system_prompt", "exercises", "code_system_prompt"
 )
 const DEFAULT_KEYS = (
-    "max_words", "max_tokens", "model", "models", "show_scores", "feedback", "grading_model"
+    "max_words",
+    "max_tokens",
+    "model",
+    "models",
+    "show_scores",
+    "feedback",
+    "grading_model",
+    "explain_error",
 )
 const EXERCISE_KEYS = (
     "question",
@@ -98,6 +105,8 @@ function validate_exercises(data::AbstractDict)
             problems,
             "$where_: feedback must be true/false or an object with boolean rating, comment, share_answer and a text label",
         )
+    valid_explain_error(get(data["defaults"], "explain_error", true)) ||
+        push!(problems, "defaults.explain_error must be $EXPLAIN_ERROR_FORM")
     if haskey(data["defaults"], "grading_model")
         gm = data["defaults"]["grading_model"]
         gm isa AbstractString && !isempty(gm) ||

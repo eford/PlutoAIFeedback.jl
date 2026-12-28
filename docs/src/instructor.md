@@ -109,6 +109,8 @@ exercises["defaults"]["models"] = [
 - **Claude** sends `x-api-key` to `<PAIF_URL>/anthropic/v1/messages`.
 - **An OpenAI-style model** sends the key to `<its URL>/chat/completions`. Azure wants the key in an `api-key` header (`"auth": "api_key"`) and the URL to end in `/openai/v1`.
   Other OpenAI-compatible servers usually want `Authorization: Bearer`, which is the default for `"backend": "openai"`.
+- **A bare `"gpt-..."` name works on such a gateway.** With the default `backend = :anthropic`, a name starting with `gpt-` and no `backend`, `url` or `env_url` of its own uses OpenAI's format, the `api-key` header and `PAIF_OPENAI_URL`,
+  or `<PAIF_URL>/openai/v1` if that is not set. This does not happen when `PAIF_URL` is Anthropic's own API. For any other layout write the entry out as above. You can still add other settings, such as `extra_body`, to a `gpt-` entry.
 - **`"id"` is the model's name on the service.** On Azure it is the *deployment name*, which can differ from the model name.
 - **`env_url` and `env_key` name environment variables; `url` is a literal.** Use `url` only for something that is the same on every machine, such as Ollama.
   Keep remote URLs and all keys in environment variables, because the data file is only obfuscated.
@@ -217,6 +219,16 @@ ai_ratings_summary("submissions/"; latest = true)           # count each student
 
 Each summary row has the grouping fields plus `n` (rated), `up`, `down`, `up_rate` and the `comments`. Treat the rows with shared answers as student work: store them as carefully as any other submission.
 Tell students what the export contains. Because the exported text is easy to edit, treat it as indicative, not as an audit trail.
+
+## The error explainer
+
+`ai_error_button` and `@explain_error` (see the [student guide](student.md)) work with any data file, including older ones: putting the button in a notebook is what switches them on.
+To switch them off for a whole class without editing notebooks, set `"defaults": {"explain_error": false}` in `exercises.json`, bump `version` and rebuild. The button then disappears.
+
+To change the limits (20 requests per session, 10 seconds apart), use an object instead: `"explain_error": {"max_calls": 40, "cooldown": 5}`. Leave out the one you do not want to change.
+The limits prevent accidental overuse, they are not a budget: students can restart the notebook, or click `ai_error_reset_button` if you put one in. The limits do not apply to `@ai_hint`.
+
+Explanations use the default model unless the notebook passes `model = ai_model`. They describe the fix in words and are told not to write corrected code, but a model may not always follow that. Try the button on a few typical mistakes with the model you plan to use.
 
 ## The hint cache
 

@@ -16,11 +16,14 @@ using JSON: JSON
 using Markdown: Markdown
 using PlutoLinks: PlutoLinks
 using SHA: hmac_sha256, sha256
+using TOML: TOML
 
 # Student and instructor API. The grading assistant lives in the submodule `PlutoAIFeedback.Grading` (`using PlutoAIFeedback.Grading`).
 export AIFeedbackConfig,
     @ai_hint, @ai_code_hint, AIHint, ai_summary, ai_log, model_options, default_model
 export ai_checkbox, ai_model_picker, ai_button, ai_second_opinion_button
+export @explain_error,
+    ai_error_button, ai_error_sent, ai_error_reset_button, ai_error_reset
 export ai_feedback_widget,
     ai_feedback_export, ai_ratings_summary, ai_ratings_load, feedback_settings
 export build_data,
@@ -48,6 +51,7 @@ include("widgets.jl")
 include("feedback.jl")
 include("collect.jl")
 include("hint.jl")
+include("explain.jl")
 include("instructor.jl")
 include("mock.jl")
 include("grading.jl")

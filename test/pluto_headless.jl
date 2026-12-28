@@ -203,6 +203,54 @@ const TESTENV = dirname(Base.active_project())
             @test length(srv.requests) == n && !cells[5].errored
         end
 
+        @testset "@explain_error: a click explains the cell where the error started" begin
+            nb, cells, dir = make_nb([
+                "xs = [\"1\", \"2\"]",
+                "total = sum(xs) + 1",
+                "scaled = 2 * total",
+                "@bind ai_err ai_error_button(paif_cfg)",
+                "@explain_error(paif_cfg, ai_err)",
+            ])
+            shown() = string(cells[7].output.body)      # all of it: `out` keeps only the start
+            @test wait_for(() -> !cells[7].running && !cells[7].queued)
+            @test cells[4].errored && cells[5].errored && !cells[7].errored
+            @test !occursin("Explaining", shown())
+            n0 = length(srv.requests)
+            # what the button's script sends, built from the notebook's real state
+            graph(c, f) = Dict(string(k) => string.([d.cell_id for d in v]) for (k, v) in f(c))
+            function report(c)
+                up = graph(c, x -> x.cell_dependencies.upstream_cells_map)
+                down = graph(c, x -> x.cell_dependencies.downstream_cells_map)
+                return Dict(
+                    "id" => string(c.cell_id),
+                    "code" => c.code,
+                    "errored" => c.errored,
+                    "error" => c.errored ? c.output.body[:plain_error] : "",
+                    "upstream" => unique(reduce(vcat, values(up); init=String[])),
+                    "uses" => collect(keys(up)),
+                    "defines" => collect(keys(down)),
+                )
+            end
+            value = Dict(
+                "time" => 1, "button" => string(cells[6].cell_id), "cells" => report.(cells)
+            )
+            nb.bonds[:ai_err] = Pluto.BondValue(value)
+            Pluto.set_bond_values_reactive(;
+                session=sess, notebook=nb, bound_sym_names=[:ai_err], run_async=false
+            )
+            @test wait_for(() -> occursin("MOCK EXPLANATION", shown()))
+            @test occursin("started in an earlier cell", shown())
+            @test occursin("total = sum(xs) + 1", shown())
+            sleep(2)
+            @test length(srv.requests) == n0 + 1                                    # one click, one request
+            user = last(last(srv.requests).body["messages"])["content"]
+            @test occursin("MethodError", user) && occursin("this cell", user)
+            @test occursin("xs: Vector{String}, size (2,)", user)                     # live types
+            @test occursin(r"Packages: .*PlutoAIFeedback \d", user)
+            @test !occursin("2 * total", user) && !occursin(KEY, user)
+            @test !isfile(joinpath(dir, "ai_feedback_cache.jsonl"))
+        end
+
         @testset "demo_gallery.jl renders every state, and its live section works" begin
             nb0 = Pluto.load_notebook_nobackup(
                 joinpath(@__DIR__, "..", "notebooks", "demo_gallery.jl")
