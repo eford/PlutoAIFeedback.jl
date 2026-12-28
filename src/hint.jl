@@ -54,7 +54,8 @@ function hint_expr(cfg, id, resp, enabled, model, more, feedback=nothing)
     return quote
         let
             cfg_, id_, resp_ = $(esc(cfg)), $(esc(id)), $(esc(resp))
-            on_ = $(esc(enabled)) === true && !ismissing(resp_)
+            visible_ = $ai_features_shown(cfg_)
+            on_ = visible_ && $(esc(enabled)) === true && !ismissing(resp_)
             blank_ = on_ && !$collecting() && $blank_response(resp_)      # nothing to send yet (collect mode still records it)
             want = on_ && !blank_
             model_ = want ? $resolve_model(cfg_, id_, $(esc(model))) : ""
@@ -93,7 +94,9 @@ function hint_expr(cfg, id, resp, enabled, model, more, feedback=nothing)
                 fb_ isa AbstractDict &&
                 $safe_record_feedback!(cfg_, id_, k, primary, resp_, fb_)
             hit !== nothing && $note_latest!(cfg_, id_, hit)
-            if blank_
+            if !visible_
+                $AIHint(; hidden=true)
+            elseif blank_
                 $blank_hint()
             elseif want2
                 $with_fields(primary; alt=$state_of(want2, hit2, task2))
@@ -123,6 +126,7 @@ It also *returns* an [`AIHint`](@ref), so `fb = @ai_hint(...)` lets other cells 
 - `second_opinion`: the value of `@bind ai_more ai_second_opinion_button(paif_cfg)` (or `ai_button(label)`): the number of clicks. Each click shows an extra box
   with a hint from the next model in the instructor's `defaults.models` (never the same model as the main hint),
   available as `fb.alt`. `missing`, `0` or a single-model setup shows nothing.
+- When no model is available, the cell shows nothing, not even saved hints (see `show_without_model` in [`AIFeedbackConfig`](@ref)).
 - An empty or whitespace-only answer sends nothing: the result is `:off` with the message "Write an answer first.".
 - `feedback`: the value of `@bind ai_fb ai_feedback_widget(paif_cfg, id)`. When the instructor enabled `feedback` for the
   exercise, a thumbs rating or comment on the displayed hint is appended to `ai_feedback_ratings.jsonl` (see the instructor guide in the docs).

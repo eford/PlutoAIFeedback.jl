@@ -18,8 +18,8 @@ paif_cfg = AIFeedbackConfig(@__DIR__;
 md"""
 **AI hints** (uses your own `PAIF_API_KEY` and `PAIF_URL` environment variables; ...)
 
-- $(@bind ai_feedback_on ai_checkbox("Hints on every question"))
-- $(@bind ai_show_per_q ai_checkbox("Let me choose question by question"))
+- $(@bind ai_feedback_on ai_checkbox(paif_cfg, "Hints on every question"))
+- $(@bind ai_show_per_q ai_checkbox(paif_cfg, "Let me choose question by question"))
 - $(@bind ai_model ai_model_picker(paif_cfg))
 """
 ```
@@ -34,6 +34,10 @@ md"""$(@bind ai_1 (ai_show_per_q === true ? ai_checkbox("AI hint for this questi
 fb_1 = @ai_hint(paif_cfg, "mycourse-lab1-q1", response_1, ai_feedback_on | ai_1; model = ai_model, second_opinion = ai_more_1)
 ```
 
+- **No model, no AI features:** when no listed model can be used, the checkboxes, buttons, menus and result boxes are hidden, and so is the outline Pluto draws around the hint cells. See "When no model is available" in the [instructor guide](instructor.md).
+  Write `ai_checkbox(paif_cfg, "...")`, with the configuration: `ai_checkbox("...")` cannot tell and is always shown.
+  For your own text about these features, `ai_features_shown(paif_cfg)` tells whether they are shown:
+  `ai_features_shown(paif_cfg) ? md"Tick the box to get a hint." : md""`. For text about the error explainer use `ai_features_shown(paif_cfg, :explain_error)`, which is also `false` when the instructor has switched the explainer off.
 - **Second opinion button** (shown only when the instructor lists more than one model): `@bind ai_more_1 ai_second_opinion_button(paif_cfg)` next to the checkbox, and
   `second_opinion = ai_more_1` in the hint call (above). Each click adds a box with a hint from the next model in the list (never the same one); the result's `fb.alt` holds it.
 - The fourth argument is optional: `@ai_hint(paif_cfg, "id", response)` follows the notebook variable `ai_feedback_on`.

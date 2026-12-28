@@ -48,13 +48,13 @@ end
 
 A small input for use with `@bind`: thumbs up / thumbs down buttons, a comment box, and a checkbox to include the
 student's answer, each shown only if the instructor enabled it. Pass the bound value to `@ai_hint(...; feedback = ai_fb_1)`.
-Shows nothing (and the bound value stays `missing`) when the exercise has no `feedback` setting.
+Shows nothing (and the bound value stays `missing`) when the exercise has no `feedback` setting or no model is available.
 
     @bind ai_fb_1 ai_feedback_widget(paif_cfg, "my-exercise-id")
 """
 function ai_feedback_widget(cfg::AIFeedbackConfig, exercise_id)
     s = feedback_settings(cfg, exercise_id)
-    s === nothing && return Base.Docs.HTML("")
+    (s === nothing || !ai_features_shown(cfg)) && return Base.Docs.HTML("")
     return AIFeedbackWidget(s.rating, s.comment, s.share_answer, s.label)
 end
 

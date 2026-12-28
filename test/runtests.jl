@@ -14,7 +14,9 @@ function make_cfg(; backend=:anthropic, key=KEY, kwargs...)
     src = joinpath(dir, "exercises.json")
     write(src, JSON.json(EX))
     build_data(key; src, dst=joinpath(dir, "ai_feedback_data.bin"))
-    return AIFeedbackConfig(dir; class_key=key, backend, kwargs...), dir
+    # widgets are shown although most tests have no usable model
+    return AIFeedbackConfig(dir; class_key=key, backend, show_without_model=true, kwargs...),
+    dir
 end
 
 function with_mock(f, cfg_backend; kwargs...)
@@ -274,6 +276,7 @@ end
 
 include("features.jl")
 include("explain.jl")
+include("visibility.jl")
 include("grading.jl")
 include("review_fixes.jl")
 include("live.jl")

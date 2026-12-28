@@ -246,7 +246,10 @@ end
 @testset "explain: a second model" begin
     with_mock(:anthropic) do srv
         cfg = AIFeedbackConfig(
-            mktempdir(); models=["m1", "m2", "m3"], explain_error=Dict("max_calls" => 3)
+            mktempdir();
+            models=["m1", "m2", "m3"],
+            explain_error=Dict("max_calls" => 3),
+            show_without_model=true,
         )
         state = P.ExplainState()
         v(time; other=0, i=1) = merge(
@@ -289,7 +292,7 @@ end
             )
             @test r.model == "m1" && !r.result.other
         end
-        one = AIFeedbackConfig(mktempdir(); models=["m1"])
+        one = AIFeedbackConfig(mktempdir(); models=["m1"], show_without_model=true)
         r = P.explain_request(one, v(1; other=1), :above, nothing; state=P.ExplainState())
         @test r.model == "m1"
 
@@ -365,7 +368,9 @@ end
 
 @testset "explain: Claude and GPT models behind one gateway" begin
     with_mock(:anthropic) do srv
-        cfg = AIFeedbackConfig(mktempdir(); models=["claude-haiku-5-5", "gpt-6-luna"])
+        cfg = AIFeedbackConfig(
+            mktempdir(); models=["claude-haiku-5-5", "gpt-6-luna"], show_without_model=true
+        )
         for (t, model) in enumerate(("claude-haiku-5-5", "gpt-6-luna"))
             v = click([web_cell(1, "x"; error="e"), web_cell(2, "b")], 2; time=t)
             state = P.ExplainState()
@@ -408,8 +413,8 @@ end
     bad["defaults"]["explain_error"] = "no"
     @test any(contains("explain_error"), validate_exercises(bad))
 
-    on_cfg = AIFeedbackConfig(mktempdir(), EX)
-    off_cfg = AIFeedbackConfig(mktempdir(), off)
+    on_cfg = AIFeedbackConfig(mktempdir(), EX; show_without_model=true)
+    off_cfg = AIFeedbackConfig(mktempdir(), off; show_without_model=true)
     @test P.explain_enabled(on_cfg) && !P.explain_enabled(off_cfg)
     @test occursin("<button", sprint(show, MIME"text/html"(), ai_error_button(on_cfg)))
     @test !occursin("<button", sprint(show, MIME"text/html"(), ai_error_button(off_cfg)))
@@ -421,7 +426,7 @@ end
 end
 
 @testset "explain: every result names the click it answers" begin
-    cfg = AIFeedbackConfig(mktempdir(); models=["some-model"])
+    cfg = AIFeedbackConfig(mktempdir(); models=["some-model"], show_without_model=true)
     marked(v; kw...) = sprint(
         show,
         MIME"text/html"(),

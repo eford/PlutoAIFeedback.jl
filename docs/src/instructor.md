@@ -11,7 +11,7 @@
 4. **Check**: `check_setup(paif_cfg; notebooks = ["lab1.jl"], live = false)` verifies the data loads, environment variables
    are set, and every `@ai_hint` or `@ai_code_hint` id exists. It warns when `data_url` could not be reached and a possibly stale local copy of the data file was used instead, and when Julia has a single thread (code exercises
    cannot be timed out then). With `live = true` it sends one real request. It prints only the problems (lines starting with ✗ or !) and returns `true` or `false`; add `verbose = true` for the full report.
-5. Try it without a key: `srv = MockServer.start()`, then set `ENV["PAIF_URL"] = srv.url` and any `PAIF_API_KEY`.
+5. Try it without a key: `srv = MockServer.start()`, then set `ENV["PAIF_URL"] = srv.url` and any `PAIF_API_KEY`. In a notebook, also pass `show_without_model = true` to `AIFeedbackConfig`, because a mock server does not count as a model.
 
 ### Rubrics, modes and models (optional fields in `exercises.json`)
 
@@ -51,9 +51,21 @@ install it by symlinking: `ln -s "$(pwd)/skills/pluto-ai-feedback" ~/.claude/ski
 | `token_param` | `"max_completion_tokens"` (default for `:openai`) or `"max_tokens"` for older deployments |
 | `anthropic_version` | sent as the `anthropic-version` header for `:anthropic` (default `"2023-06-01"`, which the Messages API requires); `""` sends none |
 | `data_file`, `cache_file` | default to `ai_feedback_data.bin` and `ai_feedback_cache.jsonl` in the notebook's folder |
+| `show_without_model` | `true` shows the AI features even when no model is available (default `false`, see below) |
 
 Always pass `@__DIR__` from the notebook; the package cannot know the notebook's folder.
 Exercise ids must be unique across all notebooks that share a folder (and so a cache file).
+
+### When no model is available
+
+By default, a notebook hides its AI features when none of the listed models can be used: the address or key is not set, Ollama is not running or has no models, or the only model is a `MockServer` started in the notebook. Saved hints are hidden too.
+Everything else in the notebook works as usual, and a grading run still collects the answers.
+
+- The package contacts only Ollama to decide this. A wrong key or an unreachable gateway still counts as available, and gives an error message when a student asks for a hint.
+- Students who forgot to set their key now see nothing instead of a message about the missing variable. `check_setup(paif_cfg)` says what is missing.
+- After setting a variable, restart the notebook. After starting Ollama, re-run the `paif_cfg` cell.
+- Text you write yourself stays. Wrap it in `if ai_features_shown(paif_cfg) ... end` to show it only together with the AI features.
+- For demos and debugging, `AIFeedbackConfig(...; show_without_model = true)` shows everything.
 
 ## Installing the package
 

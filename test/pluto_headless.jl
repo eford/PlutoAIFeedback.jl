@@ -262,10 +262,13 @@ const TESTENV = dirname(Base.active_project())
                 "@bind ai_export" => "ai_export = 1",
                 "@bind response_text" => "response_text = \"Because squared numbers are smaller.\"",
             )
+            # Its only models are mock servers in the notebook's own process. The notebook itself is pinned to a release without
+            # `show_without_model`; once it uses 0.2, set the option there and drop this line.
+            visible = "class_key = \"gallery-key\")" => "class_key = \"gallery-key\", show_without_model = true)"
             codes = String[]
             for c in nb0.cells
                 i = findfirst(k -> occursin(k, c.code), collect(keys(swap)))
-                push!(codes, i === nothing ? c.code : swap[collect(keys(swap))[i]])
+                push!(codes, i === nothing ? replace(c.code, visible) : swap[collect(keys(swap))[i]])
             end
             cells = [
                 Pluto.Cell("begin\nimport Pkg; Pkg.activate(\"$(TESTENV)\")\nend"),
@@ -323,6 +326,43 @@ const TESTENV = dirname(Base.active_project())
             @test wait_for(() -> occursin("true false claude-haiku-5-5 0", out(cells[7])))
             @test occursin("<label", string(cells[3].output.body)) &&
                 occursin("Hints on", string(cells[3].output.body))
+        end
+
+        @testset "no model available: AI features are hidden, answers are still collected" begin
+            hidden_cfg = "hidden_cfg = AIFeedbackConfig(@__DIR__; class_key = \"$KEY\", env_url = \"PAIF_NO_SUCH_URL\")"
+            codes = [
+                hidden_cfg,
+                "@bind ai_on ai_checkbox(hidden_cfg, \"Hints on\"; default = true)",
+                "@bind ai_m ai_model_picker(hidden_cfg)",
+                "response_a = \"my answer\"",
+                "fb = @ai_hint(hidden_cfg, \"demo-q1\", response_a, true; model = ai_m)",
+                "@bind ai_err ai_error_button(hidden_cfg)",
+                "@explain_error(hidden_cfg, ai_err)",
+                "ai_error_sent(ai_err)",
+                "values = repr((ai_on, ai_m, ai_err, fb.status, fb.hidden))",
+            ]
+            n0 = length(srv.requests)
+            nb, cells, dir = make_nb(codes)
+            @test wait_for(() -> all(c -> !c.running && !c.queued, cells))
+            @test !any(c -> c.errored, cells)
+            body(i) = string(cells[2 + i].output.body)
+            shown = [i for i in (2, 3, 5, 6, 7, 8) if occursin(r"<label|<button|<select|paif-result", body(i))]
+            @test isempty(shown)
+            @test occursin("paif-hidden", body(5)) && occursin("paif-hidden", body(7))
+            @test occursin("(missing, missing, missing, :off, true)", body(9))
+            @test length(srv.requests) == n0
+
+            # the same notebook in a grading run: the checkbox is there and the answer is written down
+            collect_file = joinpath(mktempdir(), "collected.jsonl")
+            nb, cells, dir = make_nb([
+                "ENV[\"PAIF_COLLECT_FILE\"] = \"$collect_file\"; " * codes[1],
+                codes[2:4]...,
+                "fb = @ai_hint(hidden_cfg, \"demo-q1\", response_a, ai_on; model = ai_m)",
+            ])
+            @test wait_for(() -> occursin("collected for grading", out(cells[7])))
+            @test occursin("<label", string(cells[4].output.body))
+            @test JSON.parse(only(readlines(collect_file)))["answer"] == "my answer"
+            @test length(srv.requests) == n0
         end
 
         @testset "collect mode in a notebook: submissions are written, no model is called" begin

@@ -76,6 +76,8 @@ Keyword arguments:
 - `anthropic_version`: sent as the `anthropic-version` header for `:anthropic` (default `"2023-06-01"`); `""` sends none.
 - `extra_body`: extra top-level fields merged into every request, e.g. `Dict("reasoning_effort" => "none")` to stop a local reasoning model from spending the token budget on hidden thinking.
 - `timeout`: seconds to wait for each model reply (default 60; local models such as Ollama can need 180 or more).
+- `show_without_model`: when no listed model can be used (no key or address, Ollama not running, or only a [`MockServer`](@ref)), the
+  buttons, menus and result boxes are hidden. `true` shows them anyway, for demos and debugging. See [`model_available`](@ref).
 """
 struct AIFeedbackConfig
     dir::String
@@ -101,6 +103,7 @@ struct AIFeedbackConfig
     lock::ReentrantLock
     latest::Dict{String,Any}         # id => most recent AIHint shown (in memory only)
     log::Vector{Any}                 # one NamedTuple per request or cache hit (in memory only)
+    show_without_model::Bool
 end
 
 function AIFeedbackConfig(
@@ -179,6 +182,7 @@ function make_config(
     anthropic_version::AbstractString=DEFAULT_ANTHROPIC_VERSION,
     timeout::Integer=60,
     extra_body::AbstractDict=Dict{String,Any}(),
+    show_without_model::Bool=false,
 )
     backend in BACKENDS ||
         throw(ArgumentError("backend must be one of $BACKENDS, got :$backend"))
@@ -208,6 +212,7 @@ function make_config(
         ReentrantLock(),
         Dict{String,Any}(),
         Any[],
+        show_without_model,
     )
     refresh_cache!(cfg)
     return cfg
@@ -439,6 +444,45 @@ function model_settings(cfg::AIFeedbackConfig, model=nothing)
         String(get(e, "env_url", cfg.env_url)),
         String(get(e, "url", "")),
     )
+end
+
+"""
+    model_available(paif_cfg) -> Bool
+
+Whether at least one model of this configuration can be used: it has an address, and a key unless the address is local. A
+[`MockServer`](@ref) started in the same Julia process does not count, and an Ollama address counts only while Ollama answers and
+has a model. No other server is contacted, so a wrong key or an unreachable gateway still counts as available and gives an
+error message when used.
+"""
+function model_available(cfg::AIFeedbackConfig)
+    cfg.data === nothing && return usable(model_settings(cfg))
+    named = (exercise_model(cfg, ex) for ex in values(cfg.data["exercises"]))
+    ids = unique!(vcat(model_ids(cfg), default_model(cfg), collect(String, named)))
+    return any(id -> usable(model_settings(cfg, id)), ids)
+end
+
+function usable(s::ModelSettings)
+    url = isempty(s.url) ? env_value(s.env_url) : s.url
+    (isempty(url) || MockServer.is_mock(url)) && return false
+    ollama = ollama_base_url()
+    startswith(replace(url, "//localhost" => "//127.0.0.1") * "/", ollama * "/") &&
+        return ollama_available(; base=ollama)
+    return is_local_url(url) || !isempty(env_value(s.env_key))
+end
+
+"""
+    ai_features_shown(paif_cfg) -> Bool
+    ai_features_shown(paif_cfg, :explain_error) -> Bool
+
+Whether the notebook shows the AI features (checkboxes, buttons, menus, results), for text that should appear only with them:
+
+    ai_features_shown(paif_cfg) ? md"Tick the box to get a hint." : md""
+
+`true` when a model is available ([`model_available`](@ref)) or `show_without_model` is set, and always in a grading run, which needs
+no model but does need the checkboxes. With `:explain_error`, also `false` when the instructor has switched off the error explainer.
+"""
+function ai_features_shown(cfg::AIFeedbackConfig)
+    return cfg.show_without_model || collecting() || model_available(cfg)
 end
 
 """

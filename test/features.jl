@@ -745,7 +745,7 @@ end
             src=joinpath(dir, "exercises.json"),
             dst=joinpath(dir, "ai_feedback_data.bin"),
         )
-        f(AIFeedbackConfig(dir; class_key=KEY), dir)
+        f(AIFeedbackConfig(dir; class_key=KEY, show_without_model=true), dir)
     end
     with_feedback() do c, _                       # no "feedback" key at all: off, and the widget is empty
         @test feedback_settings(c, "demo-q2") === nothing
@@ -942,7 +942,7 @@ end
     build_data(
         KEY; src=joinpath(d1, "exercises.json"), dst=joinpath(d1, "ai_feedback_data.bin")
     )
-    single = AIFeedbackConfig(d1; class_key=KEY)
+    single = AIFeedbackConfig(d1; class_key=KEY, show_without_model=true)
 
     c = html(ai_checkbox("Hints on <every> question"; default=true))
     @test occursin(r"^<label[^>]*>\s*<input type=\"checkbox\"[^>]* checked>", c) &&

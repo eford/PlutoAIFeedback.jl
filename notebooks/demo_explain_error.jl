@@ -64,7 +64,8 @@ models = let found = Any[]
 end
 
 # ╔═╡ baed179e-0288-11f2-b455-31a572b80983
-paif_cfg = AIFeedbackConfig(@__DIR__; models, timeout = 180)
+# By default the AI features are hidden when only a mock model is available. This demo shows them anyway.
+paif_cfg = AIFeedbackConfig(@__DIR__; models, timeout = 180, show_without_model = true)
 
 # ╔═╡ baed17aa-0288-11f2-81ca-2511fae71a6b
 @bind ai_model ai_model_picker(paif_cfg)
@@ -92,9 +93,11 @@ average = sum(readings) / length(readings)
 @explain_error(paif_cfg, ai_err_1; model = ai_model)
 
 # ╔═╡ baed17d0-0288-11f2-87fa-d9669bc5447d
-md"""
-**What the button above sends** to the model, until the error is fixed (the instructions it also gets are in `PlutoAIFeedback.EXPLAIN_PROMPT`):
-"""
+if ai_features_shown(paif_cfg, :explain_error)
+	md"""
+	**What the button above sends** to the model, until the error is fixed (the instructions it also gets are in `PlutoAIFeedback.EXPLAIN_PROMPT`):
+	"""
+end
 
 # ╔═╡ baed17d8-0288-11f2-bba8-c3fb911b4217
 ai_error_sent(ai_err_1)

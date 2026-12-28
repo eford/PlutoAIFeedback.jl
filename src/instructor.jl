@@ -369,6 +369,9 @@ function check_setup(
             ),
         )
     end
+    ai_features_shown(cfg) || say(
+        "  · no model is available, so the notebook hides all AI controls and results (`show_without_model = true` in `AIFeedbackConfig` shows them)",
+    )
     isempty(cfg.data_url) && say(
         "  · data_url is empty: students will only get a local copy of the data file"
     )

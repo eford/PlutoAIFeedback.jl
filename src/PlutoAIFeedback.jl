@@ -21,6 +21,7 @@ using TOML: TOML
 # Student and instructor API. The grading assistant lives in the submodule `PlutoAIFeedback.Grading` (`using PlutoAIFeedback.Grading`).
 export AIFeedbackConfig,
     @ai_hint, @ai_code_hint, AIHint, ai_summary, ai_log, model_options, default_model
+export ai_features_shown
 export ai_checkbox, ai_model_picker, ai_button, ai_second_opinion_button
 export @explain_error,
     ai_error_button, ai_error_sent, ai_error_reset_button, ai_error_reset

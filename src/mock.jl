@@ -29,6 +29,14 @@ struct Server
     requests::Vector{Any}   # one NamedTuple per request received
 end
 
+const PORTS = Set{Int}()     # of the servers running in this process
+
+# Whether `url` belongs to a mock server started in this process.
+function is_mock(url::AbstractString)
+    m = match(r"^http://(?:127\.0\.0\.1|localhost):(\d+)(?:/|$)", url)
+    return m !== nothing && parse(Int, m.captures[1]) in PORTS
+end
+
 function student_text(user::AbstractString)
     return (
         m=match(r"<student_(?:answer|code)>\n(.*?)\n</student_(?:answer|code)>"s, user);
@@ -254,9 +262,13 @@ function start(;
             200, ["content-type" => "application/json"], JSON.json(payload)
         )
     end
+    push!(PORTS, port)
     return Server(server, Int(port), "http://127.0.0.1:$port", requests)
 end
 
-stop(s::Server) = close(s.server)
+function stop(s::Server)
+    delete!(PORTS, s.port)
+    return close(s.server)
+end
 
 end # module MockServer

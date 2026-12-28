@@ -10,6 +10,7 @@ Result of one hint request. Fields:
 - `classification`: `""`, or `"RESP_ATTEMPT"`, `"RESP_QUESTION"`, `"RESP_GAVEUP"`, `"RESP_OTHER"` when the exercise is graded.
 - `met`: one `Bool` per rubric item (empty when not graded); `points`: the weight of each item.
 - `cached`: whether it came from the cache.
+- `hidden`: `true` when nothing is shown because no model is available (see `show_without_model` in [`AIFeedbackConfig`](@ref)); `status` is then `:off`.
 - `alt`: a second opinion from another model (an `AIHint`), or `nothing`; see the `second_opinion` option of [`@ai_hint`](@ref).
 
 `h.score` and `h.max` are *computed* from `met` and `points` (`nothing` when not graded); they are not stored.
@@ -29,6 +30,7 @@ Base.@kwdef struct AIHint
     show_score::Bool = false
     cached::Bool = false
     alt::Union{Nothing,AIHint} = nothing
+    hidden::Bool = false
 end
 
 function graded(h::AIHint)
@@ -90,8 +92,16 @@ function result_html(h::AIHint)
     return out
 end
 
+# Pluto outlines each cell whose macro uses PlutoHooks (class `hooked_up`, colour and "run" area always visible). It decides that when
+# it expands the macro, before the configuration is known, so a result with nothing to show removes the outline with a style.
+const HIDDEN_HTML = """<span class="paif-hidden"></span><style>
+pluto-cell.hooked_up:has(.paif-hidden) { --pluto-cell-force-color: transparent }
+pluto-cell.hooked_up:not(:hover, :focus-within):has(.paif-hidden) > pluto-runarea { opacity: 0 }
+</style>"""
+
 # The wrapper is a polite live region, so "Fetching hint…", the hint and errors are announced by screen readers.
 function Base.show(io::IO, mime::MIME"text/html", h::AIHint)
+    h.hidden && return print(io, HIDDEN_HTML)
     print(io, """<div role="status" class="paif-result">""")
     print(io, result_html(h))
     return print(io, "</div>")

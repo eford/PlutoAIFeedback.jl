@@ -13,11 +13,16 @@ struct AICheckbox
     default::Bool
 end
 """
+    ai_checkbox(paif_cfg, label; default = false)
     ai_checkbox(label; default = false)
 
-A labelled checkbox: `@bind ai_feedback_on ai_checkbox("Hints on every question")`. The value is `true` or `false`.
+A labelled checkbox: `@bind ai_feedback_on ai_checkbox(paif_cfg, "Hints on every question")`. The value is `true` or `false`.
+With `paif_cfg`, nothing is shown and the value stays `missing` when no model is available (see [`AIFeedbackConfig`](@ref)).
 """
 ai_checkbox(label; default::Bool=false) = AICheckbox(String(label), default)
+function ai_checkbox(cfg::AIFeedbackConfig, label; default::Bool=false)
+    return ai_features_shown(cfg) ? ai_checkbox(label; default) : Base.Docs.HTML("")
+end
 Base.get(w::AICheckbox) = w.default
 
 function Base.show(io::IO, ::MIME"text/html", w::AICheckbox)
@@ -42,11 +47,11 @@ end
     ai_model_picker(paif_cfg; label = "Model")
 
 A labelled drop-down of the instructor's models, for `@bind ai_model ai_model_picker(paif_cfg)`. The value is the model
-id. With a single model nothing is shown and the value stays `missing` (which means "use the default model").
+id. With a single model, or none available, nothing is shown and the value stays `missing` (which means "use the default model").
 """
 function ai_model_picker(cfg::AIFeedbackConfig; label="Model")
     options = model_options(cfg)
-    length(options) > 1 || return Base.Docs.HTML("")
+    length(options) > 1 && ai_features_shown(cfg) || return Base.Docs.HTML("")
     return AIModelPicker(String(label), options, default_model(cfg))
 end
 Base.get(w::AIModelPicker) = w.default
@@ -100,9 +105,10 @@ end
 """
     ai_second_opinion_button(paif_cfg; label = "Ask another model")
 
-The button for `@ai_hint(...; second_opinion = ai_more_1)`; nothing is shown when the instructor lists only one model
+The button for `@ai_hint(...; second_opinion = ai_more_1)`; nothing is shown when only one model is listed or none is available
 (the value then stays `missing`, which asks for no second opinion).
 """
 function ai_second_opinion_button(cfg::AIFeedbackConfig; label="Ask another model")
-    return length(model_options(cfg)) > 1 ? AIButton(String(label)) : Base.Docs.HTML("")
+    show_button = length(model_options(cfg)) > 1 && ai_features_shown(cfg)
+    return show_button ? AIButton(String(label)) : Base.Docs.HTML("")
 end

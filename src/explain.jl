@@ -23,6 +23,11 @@ function explain_settings(cfg::AIFeedbackConfig)
     )
 end
 explain_enabled(cfg::AIFeedbackConfig) = explain_settings(cfg).enabled
+function ai_features_shown(cfg::AIFeedbackConfig, feature::Symbol)
+    feature === :explain_error ||
+        throw(ArgumentError("unknown feature :$feature; the only one is :explain_error"))
+    return explain_enabled(cfg) && ai_features_shown(cfg)
+end
 
 # --- the button -------------------------------------------------------------------------------------
 
@@ -35,7 +40,8 @@ end
     ai_error_button(paif_cfg; label = "Explain my error", second_opinion = false, second_label = "Ask another model")
 
 The button for [`@explain_error`](@ref): `@bind ai_err ai_error_button(paif_cfg)`. Nothing is sent to a model until it is
-clicked. Shows nothing when the instructor has switched the explainer off (`"explain_error": false` in `defaults`).
+clicked. Shows nothing when the instructor has switched the explainer off (`"explain_error": false` in `defaults`) or when no
+model is available (see `show_without_model` in [`AIFeedbackConfig`](@ref)).
 
 With `second_opinion = true` and at least two models in the list, a second button asks the next model in the list about the
 same error. Its answer appears below the first one. With a single model the second button is left out.
@@ -46,7 +52,7 @@ function ai_error_button(
     second_opinion::Bool=false,
     second_label="Ask another model",
 )
-    explain_enabled(cfg) || return Base.Docs.HTML("")
+    ai_features_shown(cfg, :explain_error) || return Base.Docs.HTML("")
     has_second = second_opinion && length(model_options(cfg)) > 1
     return AIErrorButton(String(label), has_second ? String(second_label) : "")
 end
@@ -443,6 +449,7 @@ const EXPLANATION_SCRIPT = raw"""<script>
 </script>"""
 
 function Base.show(io::IO, ::MIME"text/html", x::ErrorExplanation)
+    x.hint.hidden && return print(io, HIDDEN_HTML)
     print(
         io,
         """<div role="status" class="paif-result" data-click="$(html_escape(x.click))" data-cell="$(html_escape(x.cell))" data-error="$(html_escape(x.error))"><div class="paif-explained">""",
@@ -512,6 +519,9 @@ answer for a click is kept: only a new click can cause a new model call.
 function explain_request(cfg, value, cell, model; state=EXPLAIN_STATE, now=time())
     explain_enabled(cfg) ||
         return ExplainRequest("The instructor has switched off error explanations.")
+    ai_features_shown(cfg) || return ExplainRequest(
+        ErrorExplanation(; hint=AIHint(; hidden=true)), "", "", "", ""
+    )
     (value isa AbstractDict && !collecting()) || return ExplainRequest("")
     click = join((string_field(value, "button"), get(value, "time", ""), repr(cell)), ' ')
     lock(state.lock) do
@@ -663,6 +673,7 @@ computer. Use the same `cell` as in [`@explain_error`](@ref). Disappears once th
 no request and does not count towards the limit.
 """
 function ai_error_sent(value; cell=:above)
+    ismissing(value) && return Base.Docs.HTML("")      # the button is hidden
     value isa AbstractDict ||
         return SentText("Nothing yet: click the button first.", "", "")
     cells = report_cells(value)
@@ -701,7 +712,11 @@ A button that sets the number of explanations used in this session back to zero.
     ai_error_reset(paif_cfg, ai_more)
 """
 function ai_error_reset_button(cfg::AIFeedbackConfig; label="Allow more explanations")
-    return explain_enabled(cfg) ? AIErrorResetButton(String(label)) : Base.Docs.HTML("")
+    return if ai_features_shown(cfg, :explain_error)
+        AIErrorResetButton(String(label))
+    else
+        Base.Docs.HTML("")
+    end
 end
 Base.get(::AIErrorResetButton) = nothing
 
