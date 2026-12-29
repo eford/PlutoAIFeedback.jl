@@ -10,7 +10,7 @@ Endpoint URL for a backend. `url` may be a base URL or the full endpoint URL.
 
 - Anthropic: a URL ending in `/messages` is used as is. The direct API (host `api.anthropic.com`, with or without `/v1`) and
   any base URL ending in `/v1` get `/v1/messages` / `/messages` appended. Any other base URL is taken to be a gateway and
-  gets `/anthropic/v1/messages`.
+  gets `/anthropic/v1/messages` (`/v1/messages` if it already ends in `/anthropic`).
 - OpenAI: `/chat/completions` is appended unless the URL already contains it.
 """
 function endpoint_url(backend::Symbol, url::AbstractString)
@@ -20,6 +20,7 @@ function endpoint_url(backend::Symbol, url::AbstractString)
         endswith(base, "/v1") && return base * "/messages"
         occursin(r"^https?://api\.anthropic\.com(:\d+)?$"i, base) &&
             return base * "/v1/messages"
+        endswith(base, "/anthropic") && return base * "/v1/messages"
         return base * "/anthropic/v1/messages"
     else
         return occursin("/chat/completions", url) ? String(url) : base * "/chat/completions"

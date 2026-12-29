@@ -46,7 +46,7 @@ install it by symlinking: `ln -s "$(pwd)/skills/pluto-ai-feedback" ~/.claude/ski
 |---|---|
 | `backend` | `:anthropic` (Messages API) or `:openai` (chat completions) |
 | `env_key`, `env_url` | names of the environment variables holding the key and the endpoint (defaults `PAIF_API_KEY` / `PAIF_URL`; `FOUNDRY_API_KEY` / `FOUNDRY_URL` are read as a fallback for the defaults only) |
-| `env_url` value | base URL or the full endpoint URL. Anthropic: `https://api.anthropic.com` (or any URL ending in `/v1`) gets `/v1/messages` (`/messages`) appended; a URL ending in `/messages` is used as is; any other base URL is taken to be a gateway and gets `/anthropic/v1/messages`. OpenAI: `/chat/completions` is appended unless present |
+| `env_url` value | base URL or the full endpoint URL. Anthropic: `https://api.anthropic.com` (or any URL ending in `/v1`) gets `/v1/messages` (`/messages`) appended; a URL ending in `/messages` is used as is; any other base URL is taken to be a gateway and gets `/anthropic/v1/messages` (`/v1/messages` if it already ends in `/anthropic`). OpenAI: `/chat/completions` is appended unless present |
 | `auth` | `:x_api_key` (Anthropic default), `:bearer` (OpenAI default), `:api_key` (Azure `api-key` header) |
 | `token_param` | `"max_completion_tokens"` (default for `:openai`) or `"max_tokens"` for older deployments |
 | `anthropic_version` | sent as the `anthropic-version` header for `:anthropic` (default `"2023-06-01"`, which the Messages API requires); `""` sends none |

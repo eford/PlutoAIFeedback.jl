@@ -130,6 +130,9 @@ end
     cfg_o, _ = make_cfg(backend=:openai)
     @test P.endpoint_url(:anthropic, "https://gw.example/") ==
         "https://gw.example/anthropic/v1/messages"
+    for u in ("https://gw.example/anthropic", "https://gw.example/anthropic/")
+        @test P.endpoint_url(:anthropic, u) == "https://gw.example/anthropic/v1/messages"
+    end
     @test P.endpoint_url(:anthropic, "https://gw.example/v1/messages") ==
         "https://gw.example/v1/messages"
     @test P.endpoint_url(:openai, "https://gw.example/v1") ==
