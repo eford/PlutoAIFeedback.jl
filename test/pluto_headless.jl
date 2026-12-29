@@ -400,7 +400,7 @@ const TESTENV = dirname(Base.active_project())
             @test wait_for(
                 () -> occursin("Second opinion (claude-sonnet-5-5)", out(cells[5]))
             )
-            @test occursin("claude-sonnet-5-5", out(cells[6]))
+            @test wait_for(() -> occursin("claude-sonnet-5-5", out(cells[6])))   # downstream cell re-runs after the hint cell
             @test length(srv.requests) == n0 + 1 &&
                 last(srv.requests).body["model"] == "claude-sonnet-5-5"
             rerun!(nb, cells[3], "ai_more = missing")                            # hidden button: no second opinion
